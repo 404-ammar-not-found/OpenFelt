@@ -138,17 +138,6 @@ class GameServiceBase:
         match = self.get_match(match_id)
         return self._state_for_player(match, viewer_id)
 
-    def get_logs(self, match_id: str) -> List[Dict[str, Any]]:
-        """Gets the action logs for a specific match.
-
-        Args:
-            match_id (str): Identifier for match.
-
-        Returns:
-            List[Dict[str, Any]]: Collection produced by this function.
-        """
-        match = self.get_match(match_id)
-        return list(match.action_log)
 
     def get_full_state_for_admin(self, match_id: str) -> Dict[str, Any]:
         """Gets the full match state including all private cards.
