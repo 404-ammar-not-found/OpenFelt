@@ -216,3 +216,34 @@ curl "http://127.0.0.1:8000/v1/matches/<MATCH_ID>/events?offset=0&limit=100"
 	"action": "check"
 }
 ```
+
+## Benchmarking and Profiling
+
+Use the benchmark suite to measure the hot paths that are most likely to show
+optimization wins.
+
+### Run full benchmark suite
+
+```bash
+python benchmarks/run_benchmarks.py
+```
+
+### Run one scenario only
+
+```bash
+python benchmarks/run_benchmarks.py --only showdown_evaluator_7card
+```
+
+### Save results to JSON for before/after comparison
+
+```bash
+python benchmarks/run_benchmarks.py --json-output benchmarks/latest.json
+```
+
+Scenario coverage:
+- `action_engine_rules`: legal action and raise bound calculations.
+- `state_projection_public`: state payload generation for clients.
+- `showdown_evaluator_7card`: hand evaluator throughput.
+- `event_log_pagination`: event history performance with large logs.
+- `service_match_lifecycle`: end-to-end async match lifecycle overhead.
+- `connection_broadcast`: websocket broadcast fanout cost.
