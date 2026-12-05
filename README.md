@@ -153,7 +153,7 @@ A command option has priority over the environment variable. For all settings, r
 6. Open a pull request against `main`. Tell what you changed and how you tested it.
 
 > [!NOTE]
-> The integration tests start a server on port 8000. If another program uses that port, the tests fail. CI does not run the integration tests, so run them on your computer before you open a pull request.
+> The integration tests start a server on port 8000. If another program uses that port, the tests fail. CI runs them on every push as well.
 
 ### Build environment
 

@@ -423,7 +423,7 @@ pytest tests/test_tournament.py -v         # One file.
 ruff check . && ruff format --check .      # Lint and format.
 ```
 
-CI (`.github/workflows/ci.yml`) does `ruff check`, `ruff format --check`, a compile check and `pytest -m "not integration"`. Do the integration tests on your computer.
+CI (`.github/workflows/ci.yml`) runs on each push and each pull request. It does `ruff check`, `ruff format --check`, a compile check and all of `pytest`, with the integration tests.
 
 ### 9.5 Benchmarks
 

@@ -1,8 +1,8 @@
 name: CI
 
+# Every push, so a branch is checked before anyone opens a pull request.
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -39,8 +39,10 @@ jobs:
         run: python -m compileall -q src
 
   test:
-    name: Unit tests
+    name: Tests
     runs-on: ubuntu-latest
+    # A hung websocket test would otherwise hold the runner for 6 hours.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -51,6 +53,7 @@ jobs:
       - name: Install
         run: pip install -r requirements.txt && pip install -e ".[dev]"
 
-      # Integration tests start a local server; run them before releases.
+      # The whole suite. The integration tests start their own server on
+      # port 8000 with the dev keys and play real bots over websockets.
       - name: Pytest
-        run: pytest -m "not integration"
+        run: pytest

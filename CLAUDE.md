@@ -20,7 +20,7 @@ pytest tests/test_tournament.py::TestSplitting -v               # single class/t
 ruff check . && ruff format --check .   # what CI runs (also: python -m compileall)
 ```
 
-CI (`.github/workflows/ci.yml`) runs ruff lint, `ruff format --check`, a compile check and `pytest -m "not integration"`. Run the integration tests locally. Line length is 79.
+CI (`.github/workflows/ci.yml`) runs on every push and pull request: ruff lint, `ruff format --check`, a compile check and the whole `pytest` suite, integration tests included. Line length is 79.
 
 Integration tests and `player_sdk.testing.play_local_match` reuse whatever server already answers on `POKER_SERVER_URL` (default `127.0.0.1:8000`), including a running Docker container, and only spawn uvicorn if none is up.
 
