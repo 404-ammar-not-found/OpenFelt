@@ -10,9 +10,9 @@ jobs:
     name: Lint (ruff)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -29,9 +29,9 @@ jobs:
     name: Syntax check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -44,9 +44,9 @@ jobs:
     # A hung websocket test would otherwise hold the runner for 6 hours.
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -54,6 +54,7 @@ jobs:
         run: pip install -r requirements.txt && pip install -e ".[dev]"
 
       # The whole suite. The integration tests start their own server on
-      # port 8000 with the dev keys and play real bots over websockets.
+      # port 8765 in a scrubbed environment and play real bots over
+      # websockets.
       - name: Pytest
         run: pytest
