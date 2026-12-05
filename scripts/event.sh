@@ -6,7 +6,8 @@
 #   ./scripts/event.sh newurl     tunnel died? get a fresh URL (keys + games survive)
 #   ./scripts/event.sh key NAME   issue a key on the spot (live + saved to .env)
 #   ./scripts/event.sh rehearse   10 bots play a tournament through the tunnel
-#   ./scripts/event.sh reset      restart server: wipes tournament + self-registered keys
+#   ./scripts/event.sh reset      restart server: wipes the tournament, keeps every key
+#   ./scripts/event.sh wipe       delete all keys and settings for a fresh event
 #   ./scripts/event.sh logs       follow server logs
 #   ./scripts/event.sh down       stop everything
 set -euo pipefail
@@ -119,6 +120,11 @@ case "${1:-}" in
     POKER_SERVER_URL=$(url) python examples/bots/remote/simulate_devices.py --bots "${2:-10}"
     ;;
   reset) compose restart poker-server ;;
+  wipe)
+    read -r -p "Delete every registered key and setting? [y/N] " ok
+    [ "$ok" = y ] || exit 1
+    compose down -v
+    ;;
   logs) compose logs -f poker-server ;;
   down) compose down ;;
   *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;

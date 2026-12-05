@@ -257,7 +257,12 @@ class TestMultiHandMatches:
         assert runtime.end_reason == "hand_limit"
         assert runtime.engine.hand_number == 2
         assert sum(stacks) == 100
-        assert runtime.winner_ids
+        # At the hand limit the chip leaders win, ties included.
+        assert sorted(runtime.winner_ids) == sorted(
+            seat.player_id
+            for seat in runtime.players
+            if seat.curr_balance == max(stacks)
+        )
 
         hand_starts = [
             e for e in runtime.action_log if e["type"] == "hand_started"

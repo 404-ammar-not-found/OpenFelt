@@ -253,3 +253,33 @@ class TestMembershipValidation:
         client = make_client(player_id="p3", player_index=None)
         client._validate_membership({"pot": 0})
         client._validate_membership({"players": []})
+
+
+class TestRaiseClamping:
+    """Out-of-range raises are refused and the turn clock then folds the
+    bot, so the SDK pulls them into the legal range instead."""
+
+    def test_raise_above_the_stack_becomes_all_in(self):
+        state = make_state(min_raise_to=40, max_raise_to=1000)
+        assert translate_action(Action.raise_to(10**9), state) == (
+            "raise_to",
+            1000,
+        )
+
+    def test_raise_below_the_minimum_becomes_the_minimum(self):
+        state = make_state(min_raise_to=40, max_raise_to=1000)
+        assert translate_action(Action.raise_to(25), state) == (
+            "raise_to",
+            40,
+        )
+
+    def test_short_stack_shoves_rather_than_asking_for_the_minimum(self):
+        # The maximum wins: a stack below the minimum raise goes all in.
+        state = make_state(call_amount=0, min_raise_to=40, max_raise_to=30)
+        assert translate_action(Action.raise_to(40), state) == ("bet", 30)
+
+    def test_unknown_bounds_leave_the_amount_alone(self):
+        assert translate_action(Action.raise_to(60), make_state()) == (
+            "raise_to",
+            60,
+        )

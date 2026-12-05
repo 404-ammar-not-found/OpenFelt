@@ -15,8 +15,9 @@ RUN grep -viE '^(ruff|pytest)==' requirements.txt > /tmp/runtime-requirements.tx
     && pip install -r /tmp/runtime-requirements.txt \
     && rm /tmp/runtime-requirements.txt
 
-COPY server/ server/
-COPY game/ game/
+COPY src/server/ server/
+COPY src/game/ game/
+RUN mkdir -p /app/data
 
 # Containers are deployments: the server refuses to start without a private
 # ADMIN_API_KEYS or with any public dev key. Override with

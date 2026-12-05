@@ -159,6 +159,32 @@ class TestRaiseSizes:
 
 
 class TestIllegalMoves:
+    # The websocket passes amounts through without validation, so the
+    # engine is the last line: a string crashed it and a fraction made
+    # every stack after it a float.
+    @pytest.mark.parametrize("amount", ["60", 60.5, True, [60]])
+    def test_non_integer_amount_is_refused(self, amount):
+        assert "whole number" in rejected([], "raise_to", amount)
+
+    @pytest.mark.parametrize("turn_id", ["1", 1.0, True])
+    def test_non_integer_turn_id_is_refused(self, turn_id):
+        async def scenario():
+            service = GameService()
+            runtime = new_match(service)
+            await service.start_match(runtime.match_id)
+            with pytest.raises(InvalidActionError, match="whole number"):
+                await service.submit_action(
+                    match_id=runtime.match_id,
+                    player_id=actor(runtime),
+                    action="fold",
+                    amount=None,
+                    turn_id=turn_id,
+                )
+            return runtime
+
+        runtime = asyncio.run(scenario())
+        assert not any(seat.is_folded for seat in runtime.players)
+
     def test_cannot_check_facing_a_bet(self):
         assert "Illegal action 'check'" in rejected([], "check")
 

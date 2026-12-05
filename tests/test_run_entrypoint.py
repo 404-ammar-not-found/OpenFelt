@@ -220,3 +220,24 @@ class TestLoadBotFromFile:
         )
         with pytest.raises(RuntimeError, match="exactly one"):
             run_module.load_bot_from_file(bot_file)
+
+
+class TestCommandLineErrors:
+    def test_sdk_error_is_one_line_not_a_traceback(
+        self, hermetic_env, monkeypatch, tmp_path, capsys
+    ):
+        from player_sdk import PlayerSDKError
+
+        bot_file = tmp_path / "temp_bot.py"
+        bot_file.write_text(BOT_SOURCE)
+
+        def refuse(*args, **kwargs):
+            raise PlayerSDKError("another copy of this bot connected")
+
+        monkeypatch.setattr(run_module, "play_tournament", refuse)
+        with pytest.raises(SystemExit) as exited:
+            run_module.main([str(bot_file), "--tournament", "--api-key", "k"])
+        assert exited.value.code == 1
+        err = capsys.readouterr().err
+        assert "another copy of this bot connected" in err
+        assert "Traceback" not in err

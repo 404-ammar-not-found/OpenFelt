@@ -11,7 +11,12 @@ import pytest
 
 from game.game_domain_models import MatchStateError
 from game.game_service_core import GameService
-from game.tournament import SEATS_PER_TABLE, Tournament, split_into_tables
+from game.tournament import (
+    SEATS_PER_TABLE,
+    Tournament,
+    split_into_tables,
+    table_winner,
+)
 
 Sent = List[Tuple[str, Dict[str, Any]]]
 
@@ -290,6 +295,22 @@ class TestTournament:
         assert tournament.status == "finished"
         assert tournament.champion is not None
 
+    def test_admin_ended_table_counts_chips_bet_this_hand(self):
+        # Ending "as is" leaves bets in the pot, so the stack alone would
+        # hand the seat to whoever had bet least this hand.
+        service = GameService()
+        runtime = service.create_match(
+            player_ids=["a", "b"],
+            starting_stack=1000,
+            small_blind=5,
+            big_blind=10,
+            wait_for_players=False,
+        )
+        a, b = runtime.players
+        a.curr_balance, a.hand_contribution = 300, 600
+        b.curr_balance, b.hand_contribution = 700, 0
+        assert table_winner(runtime) == "a"
+
     def test_cannot_start_twice_while_running(self):
         async def scenario():
             _, tournament, _ = make_tournament()
@@ -301,7 +322,7 @@ class TestTournament:
 
 
 class TestTablesCannotStall:
-    async def _bb_option(self, timeout: int = 3600):
+    async def _bb_option(self, timeout: float = 3600):
         service = GameService()
         runtime = service.create_match(
             player_ids=["a", "b"],
@@ -342,7 +363,7 @@ class TestTablesCannotStall:
         from game import InvalidActionError
 
         async def scenario():
-            service, runtime = await self._bb_option(timeout=2)
+            service, runtime = await self._bb_option(timeout=0.2)
             turn_before = runtime.turn_id
             with pytest.raises(InvalidActionError):
                 await service.submit_action(
@@ -352,7 +373,7 @@ class TestTablesCannotStall:
                     amount=None,
                     turn_id=None,
                 )
-            await asyncio.sleep(2.5)
+            await asyncio.sleep(0.5)
             return runtime, turn_before
 
         runtime, turn_before = asyncio.run(scenario())
@@ -423,3 +444,25 @@ class TestStartSettings:
 
         with pytest.raises(ValidationError):
             TournamentStartRequest(**{field: None})
+
+
+class TestDisconnectedTurnClock:
+    def test_socketless_player_gets_the_short_clock(self):
+        from types import SimpleNamespace
+
+        from game.game_service_core import DISCONNECTED_TURN_SECONDS
+
+        service = GameService()
+        seen: Dict[str, float] = {}
+        service._timeout_manager.schedule = (
+            lambda runtime, pid, turn_id, seconds: seen.__setitem__(
+                pid, seconds
+            )
+        )
+        service._connected_check = lambda pid: pid != "gone"
+        runtime = SimpleNamespace(turn_timeout_seconds=15)
+
+        service._arm_turn_timer(runtime, "live", 1)
+        service._arm_turn_timer(runtime, "gone", 2)
+
+        assert seen == {"live": 15, "gone": DISCONNECTED_TURN_SECONDS}

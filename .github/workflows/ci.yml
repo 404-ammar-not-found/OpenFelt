@@ -36,7 +36,7 @@ jobs:
           python-version: "3.11"
 
       - name: Compile all packages
-        run: python -m compileall -q game server player_sdk admin_sdk
+        run: python -m compileall -q src
 
   test:
     name: Unit tests

@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 import player_sdk._ws as ws_module
-from player_sdk._http import PlayerSDKAuthError
+from player_sdk._http import PlayerSDKAuthError, PlayerSDKError
 from player_sdk._ws import RealtimeBotRunner
 from player_sdk.bot_interface import PokerBot
 from player_sdk.models import Action, ActionRecord, GameState
@@ -227,6 +227,23 @@ class TestRunGuards:
         monkeypatch.setattr(ws_module, "ws_connect", fake_connect)
         with pytest.raises(PlayerSDKAuthError):
             runner.run()
+
+    def test_close_code_4409_stops_without_reconnecting(self, monkeypatch):
+        # A second copy of the bot took over this key; reconnecting would
+        # take it back, and the two copies would evict each other forever.
+        runner = make_runner()
+        runner.client.connect = lambda *a, **k: {"ok": True}
+        attempts = []
+
+        def fake_connect(*args, **kwargs):
+            attempts.append(1)
+            raise ConnectionClosed(Close(4409, "Replaced"), None)
+
+        monkeypatch.setattr(ws_module, "ws_connect", fake_connect)
+        monkeypatch.setattr(ws_module.time, "sleep", lambda _: None)
+        with pytest.raises(PlayerSDKError, match="another copy"):
+            runner.run()
+        assert len(attempts) == 1
 
 
 class TestWebsocketUrl:

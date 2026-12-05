@@ -60,5 +60,10 @@ class RegisterRequest(BaseModel):
     code: str = ""
 
 
+class RegistrationSettingsRequest(BaseModel):
+    open: Optional[bool] = None
+    limit: Optional[int] = Field(default=None, ge=1)
+
+
 class RotatePlayerKeyRequest(BaseModel):
     api_key: Optional[str] = Field(default=None, min_length=8)

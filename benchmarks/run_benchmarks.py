@@ -13,8 +13,9 @@ from time import perf_counter
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
+for _path in (REPO_ROOT, REPO_ROOT / "src"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from game.action_engine import legal_actions, min_raise_to
 from game.game_service_core import GameService
@@ -352,8 +353,9 @@ async def benchmark_connection_broadcast(
     manager = ConnectionManager()
     player_ids = [f"ws_{idx}" for idx in range(player_count)]
 
-    for player_id in player_ids:
-        await manager.connect(player_id, _FakeWebSocket())
+    sockets = {pid: _FakeWebSocket() for pid in player_ids}
+    for player_id, socket in sockets.items():
+        await manager.connect(player_id, socket)
 
     payload = {
         "type": "bench_event",
@@ -374,7 +376,7 @@ async def benchmark_connection_broadcast(
     )
 
     for player_id in player_ids:
-        await manager.disconnect(player_id)
+        await manager.disconnect(player_id, sockets[player_id])
 
     return result
 

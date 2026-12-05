@@ -60,7 +60,9 @@ async def websocket_gateway(
     try:
         while True:
             payload = await websocket.receive_json()
-            if payload.get("type") != "action":
+            if not isinstance(payload, dict) or payload.get("type") != (
+                "action"
+            ):
                 await connections.send_to_player(
                     player_id,
                     {

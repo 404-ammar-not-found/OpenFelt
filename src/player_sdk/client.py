@@ -25,7 +25,10 @@ def translate_action(
     Bots only choose fold, call or raise. The engine distinguishes check
     from call and bet from raise by whether a bet already stands, so
     ``call`` becomes ``check`` when nothing is owed and ``raise`` becomes
-    ``bet`` when no one has bet this street.
+    ``bet`` when no one has bet this street. A raise is pulled into the
+    legal range, because the server refuses anything outside it and the
+    turn clock would then fold the bot; the maximum wins, so a stack below
+    the minimum raise goes all in.
     """
     if action.action_type == "fold":
         return "fold", None
@@ -35,9 +38,14 @@ def translate_action(
             return "check", None
         return "call", None
 
+    amount = action.amount
+    if amount is not None and state.min_raise_to is not None:
+        amount = max(amount, state.min_raise_to)
+    if amount is not None and state.max_raise_to is not None:
+        amount = min(amount, state.max_raise_to)
     if state.call_amount == 0:
-        return "bet", action.amount
-    return "raise_to", action.amount
+        return "bet", amount
+    return "raise_to", amount
 
 
 def find_player_index(players: Any, player_id: Optional[str]) -> Optional[int]:

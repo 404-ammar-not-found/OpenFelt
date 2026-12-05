@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import os
 from typing import Optional
 
 from fastapi import HTTPException, status
 
 from game import GameService
 from game.tournament import Tournament
+from server.key_store import KeyStore
 from server.server_settings import (
     check_production_keys,
     load_admin_api_keys,
@@ -47,6 +49,10 @@ def _resolve_identity(
 api_keys = load_api_keys()
 admin_api_keys = load_admin_api_keys()
 check_production_keys(api_keys, admin_keys=admin_api_keys)
+# Unset POKER_DB_PATH keeps keys in memory only, so plain uvicorn and the
+# tests start clean every time. Docker sets it to a file on a volume.
+key_store = KeyStore(os.getenv("POKER_DB_PATH", ":memory:"))
+api_keys.update(key_store.load_keys())
 connections = ConnectionManager()
 games = GameService()
 games.set_event_handlers(

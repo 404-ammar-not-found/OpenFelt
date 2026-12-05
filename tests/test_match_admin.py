@@ -147,7 +147,9 @@ class TestTurnClock:
             await prepare(service, runtime)
             runtime.turn_timeout_seconds = 0
             who = actor(runtime)
-            service._timeout_manager.schedule(runtime, who, runtime.turn_id)
+            service._timeout_manager.schedule(
+                runtime, who, runtime.turn_id, runtime.turn_timeout_seconds
+            )
             await asyncio.sleep(0.05)
             return runtime, who
 

@@ -179,6 +179,40 @@ class AdminSDKClient:
             api_key_override=api_key_being_used,
         )
 
+    def get_registration(
+        self, api_key_being_used: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """``{"open", "limit", "registered"}`` for self-registration."""
+        return self._transport.request_json(
+            "GET",
+            "/v1/admin/registration",
+            None,
+            api_key_override=api_key_being_used,
+        )
+
+    def set_registration(
+        self,
+        open: Optional[bool] = None,
+        limit: Optional[int] = None,
+        api_key_being_used: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Opens or closes self-registration and sets its limit.
+
+        Fields left as ``None`` are unchanged. Starting a tournament closes
+        registration; pass ``open=True`` to reopen it for the next one.
+        """
+        payload = {
+            name: value
+            for name, value in (("open", open), ("limit", limit))
+            if value is not None
+        }
+        return self._transport.request_json(
+            "POST",
+            "/v1/admin/registration",
+            payload,
+            api_key_override=api_key_being_used,
+        )
+
     def get_lobby(self) -> Dict[str, Any]:
         """Lists bots connected and eligible for the next tournament."""
         return self._transport.request_json("GET", "/v1/lobby", None)

@@ -11,7 +11,9 @@ class ConnectionManager:
     """Holds the one live websocket per player that events are sent to.
 
     A player who connects again replaces their previous socket, so the
-    latest connection always receives events and an older one goes quiet.
+    latest connection always receives events. The older socket is closed
+    with code 4409, which tells a second copy of the same bot to stop
+    instead of reconnecting and evicting the newer one in turn.
     """
 
     def __init__(self) -> None:
@@ -21,7 +23,16 @@ class ConnectionManager:
     async def connect(self, player_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
         async with self._lock:
+            previous = self._connections.get(player_id)
             self._connections[player_id] = websocket
+        if previous is not None and previous is not websocket:
+            try:
+                await previous.close(
+                    code=4409, reason="Replaced by a newer connection"
+                )
+            except Exception:
+                # Usually already dead: a bot reconnecting after a drop.
+                pass
 
     async def disconnect(self, player_id: str, websocket: WebSocket) -> None:
         """Forgets ``websocket`` only if it is still the player's live socket.

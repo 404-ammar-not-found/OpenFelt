@@ -38,13 +38,17 @@ def table_winner(runtime: MatchRuntime) -> str:
     """Player advancing from a finished table.
 
     Natural ends already set ``winner_ids``; admin-ended tables fall
-    back to the chip leader.
+    back to the chip leader. Chips bet this hand still belong to their
+    bettor, because ending "as is" leaves them in the pot.
     """
     # ponytail: a chip-count tie goes to the first listed seat. Use a coin
     # flip if that ever decides a real event.
     if runtime.winner_ids:
         return runtime.winner_ids[0]
-    return max(runtime.players, key=lambda seat: seat.curr_balance).player_id
+    return max(
+        runtime.players,
+        key=lambda seat: seat.curr_balance + seat.hand_contribution,
+    ).player_id
 
 
 class Tournament:

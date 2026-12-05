@@ -35,6 +35,7 @@ class TurnTimeoutManager:
         runtime: MatchRuntime,
         player_id: str,
         turn_id: int,
+        timeout_seconds: float,
     ) -> None:
         self.cancel(runtime)
         runtime.turn_task = asyncio.create_task(
@@ -42,7 +43,7 @@ class TurnTimeoutManager:
                 runtime.match_id,
                 player_id,
                 turn_id,
-                runtime.turn_timeout_seconds,
+                timeout_seconds,
             )
         )
 
@@ -57,7 +58,7 @@ class TurnTimeoutManager:
         match_id: str,
         player_id: str,
         turn_id: int,
-        timeout_seconds: int,
+        timeout_seconds: float,
     ) -> None:
         try:
             await asyncio.sleep(timeout_seconds)

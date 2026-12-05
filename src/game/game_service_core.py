@@ -31,6 +31,11 @@ ConnectedCheckCallback = Callable[[str], bool]
 # 23 players x 2 hole cards + 5 board cards = 51 of the 52-card deck.
 MAX_PLAYERS_PER_TABLE = 23
 MatchEndedCallback = Callable[[MatchRuntime], Awaitable[None]]
+# Turn clock for a player with no websocket: a crashed bot no longer stalls
+# its table for the full timeout on every turn until it is blinded out.
+# ponytail: HTTP-polling bots also count as socketless and get this shorter
+# clock; track each player's last poll if they ever need the full one.
+DISCONNECTED_TURN_SECONDS = 5
 
 
 class GameService:
@@ -66,6 +71,16 @@ class GameService:
         self._direct_cb = direct_cb
         self._connected_check = connected_check
         self._match_ended_cb = match_ended_cb
+
+    def _arm_turn_timer(
+        self, runtime: MatchRuntime, player_id: str, turn_id: int
+    ) -> None:
+        seconds = runtime.turn_timeout_seconds
+        if self._connected_check is not None and not self._connected_check(
+            player_id
+        ):
+            seconds = min(seconds, DISCONNECTED_TURN_SECONDS)
+        self._timeout_manager.schedule(runtime, player_id, turn_id, seconds)
 
     def set_match_ended_handler(
         self, match_ended_cb: Optional[MatchEndedCallback]
@@ -242,7 +257,7 @@ class GameService:
             return
         if turn_player_id and turn_event:
             await self._send_turn_event(turn_player_id, turn_event)
-            self._timeout_manager.schedule(
+            self._arm_turn_timer(
                 runtime, turn_player_id, turn_event["turn_id"]
             )
 
@@ -311,6 +326,13 @@ class GameService:
         turn_id: Optional[int],
         from_timeout: bool = False,
     ) -> None:
+        # The websocket forwards raw JSON, so check types here, where every
+        # transport meets. bool is excluded because True == 1 in Python.
+        for name, value in (("amount", amount), ("turn_id", turn_id)):
+            if value is not None and (
+                not isinstance(value, int) or isinstance(value, bool)
+            ):
+                raise InvalidActionError(f"{name} must be a whole number")
         runtime = self.get_match(match_id)
 
         timeout_event: Optional[Dict[str, Any]] = None
@@ -412,7 +434,7 @@ class GameService:
                 return
         if turn_player_id and turn_event:
             await self._send_turn_event(turn_player_id, turn_event)
-            self._timeout_manager.schedule(
+            self._arm_turn_timer(
                 runtime, turn_player_id, turn_event["turn_id"]
             )
 
@@ -495,7 +517,7 @@ class GameService:
 
         if turn_player_id and turn_event:
             await self._send_turn_event(turn_player_id, turn_event)
-            self._timeout_manager.schedule(
+            self._arm_turn_timer(
                 runtime, turn_player_id, turn_event["turn_id"]
             )
 

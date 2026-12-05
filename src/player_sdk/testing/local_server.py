@@ -77,11 +77,12 @@ def ensure_server_running(
         # Process is still booting or running; continue to readiness wait.
         pass
     else:
-        project_root = Path(__file__).resolve().parents[2]
+        # src/, where ``server`` is importable from a repo checkout.
+        src_root = Path(__file__).resolve().parents[2]
         command = _build_uvicorn_command(base_url)
         _SERVER_PROCESS = subprocess.Popen(
             command,
-            cwd=project_root,
+            cwd=src_root,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )

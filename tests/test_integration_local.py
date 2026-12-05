@@ -19,7 +19,8 @@ from admin_sdk import AdminSDKClient, AdminSDKConfiguration
 from admin_sdk.models import MatchCreationOptions
 from examples.bots.conservative_bot import ExampleConservativeBot
 from player_sdk import play
-from player_sdk.models import GameState
+from player_sdk.bot_interface import PokerBot
+from player_sdk.models import Action, GameState
 from player_sdk.testing import ensure_server_running, play_local_match
 
 pytestmark = pytest.mark.integration
@@ -58,10 +59,22 @@ def create_match(
     return str(created["match_id"])
 
 
+class AllInBot(PokerBot):
+    """Shoves whenever a raise is legal, otherwise calls."""
+
+    def act(self, game_state: GameState) -> Action:
+        legal = set(game_state.legal_actions)
+        if legal & {"bet", "raise_to"} and game_state.max_raise_to:
+            return Action.raise_to(game_state.max_raise_to)
+        return Action.call()
+
+
 class TestLocalMatchHarness:
     def test_two_bots_play_to_bust_out(self):
+        # Shoving bots settle the match within a few hands; cautious bots
+        # took over a minute and depended on the cards.
         result = play_local_match(
-            [ExampleConservativeBot(), ExampleConservativeBot()],
+            [AllInBot(), AllInBot()],
             starting_stack=200,
             turn_timeout_seconds=8,
             max_duration_seconds=120,

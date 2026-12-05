@@ -114,6 +114,11 @@ class RealtimeBotRunner:
                 received = getattr(exc, "rcvd", None)
                 if received is not None and received.code == 4401:
                     raise PlayerSDKAuthError("Invalid API key") from exc
+                if received is not None and received.code == 4409:
+                    raise PlayerSDKError(
+                        "another copy of this bot connected with the same"
+                        " API key, so this copy is stopping"
+                    ) from exc
                 self._warn("connection lost; reconnecting...")
             except (InvalidHandshake, OSError, TimeoutError) as exc:
                 if not self._established:

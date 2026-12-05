@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
+from ._http import PlayerSDKError
 from ._ws import RealtimeBotRunner, RealtimeUnavailableError
 from .bot_interface import PokerBot
 from .client import PokerEngineClient
@@ -346,21 +347,27 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     )
 
     bot = load_bot_from_file(args.bot_file)
-    if args.tournament:
-        if not config.api_key:
-            parser.error(
-                "--tournament needs an API key (--api-key or POKER_API_KEY)"
-            )
-        play_tournament(
-            bot, api_key=config.api_key, server_url=config.base_url
+    if args.tournament and not config.api_key:
+        parser.error(
+            "--tournament needs an API key (--api-key or POKER_API_KEY)"
         )
-        return
-    run_bot(
-        bot,
-        config=config,
-        transport=args.transport,
-        poll_interval_seconds=args.poll_interval,
-    )
+    # Participants read this output, so an SDK error (bad key, server
+    # unreachable, a second copy running) is one line, not a traceback.
+    try:
+        if args.tournament:
+            play_tournament(
+                bot, api_key=config.api_key, server_url=config.base_url
+            )
+        else:
+            run_bot(
+                bot,
+                config=config,
+                transport=args.transport,
+                poll_interval_seconds=args.poll_interval,
+            )
+    except PlayerSDKError as exc:
+        print(f"[player_sdk] error: {exc}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

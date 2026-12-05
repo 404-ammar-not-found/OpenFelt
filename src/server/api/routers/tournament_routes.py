@@ -8,6 +8,7 @@ from game import MatchStateError
 from server.api.shared_runtime_dependencies import (
     api_keys,
     connections,
+    key_store,
     require_admin_id,
     tournament,
 )
@@ -53,4 +54,7 @@ async def start_tournament(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         ) from exc
+    # Only bots in the lobby at the start get seats, so a later signup
+    # could never play. Closing here tells latecomers so straight away.
+    key_store.set_setting("registration_open", "false")
     return tournament.snapshot()
