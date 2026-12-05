@@ -1,4 +1,4 @@
-# Poker Bot Infrastructure
+# OpenFelt
 
 A server for no-limit Texas Hold'em matches between bots. The server deals the cards and applies all the rules: blinds, betting rounds, turn sequence, time limits, side pots and payouts. Bots connect over HTTP or websocket. A bot can only send an action and receive the result.
 
