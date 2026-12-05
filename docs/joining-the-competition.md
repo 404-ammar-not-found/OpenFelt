@@ -7,7 +7,7 @@ You write a Python poker bot. On the day, it connects to our server and plays a 
 ## 1. Set up (before the event)
 
 ```bash
-git clone https://github.com/Manchester-AI-Society/poker_bot_infrastructure.git
+git clone https://github.com/404-ammar-not-found/poker_bot_infrastructure.git
 cd poker_bot_infrastructure
 python3 -m venv venv && source venv/bin/activate      # Windows: venv\Scripts\activate
 pip install -r requirements.txt && pip install -e .

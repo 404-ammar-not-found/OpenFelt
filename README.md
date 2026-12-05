@@ -110,7 +110,7 @@ It stands out because it is batteries-included — a complete hand engine, admin
 
 ```bash
 # 1. Clone
-git clone https://github.com/Manchester-AI-Society/poker_bot_infrastructure.git
+git clone https://github.com/404-ammar-not-found/poker_bot_infrastructure.git
 cd poker_bot_infrastructure
 
 # 2. Create and activate a virtual environment

@@ -63,7 +63,7 @@ It prints the URL and a ready-made `curl` signup command containing the join cod
 > ```
 > **Join the tournament:**
 > ```
-> pip install git+https://github.com/Manchester-AI-Society/poker_bot_infrastructure
+> pip install git+https://github.com/404-ammar-not-found/poker_bot_infrastructure
 > poker-bot my_bot.py --tournament --server-url https://<url> --api-key <your-key>
 > ```
 > Or in Python: `play_tournament(MyBot(), api_key="<key>", server_url="https://<url>")`
