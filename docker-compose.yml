@@ -8,6 +8,10 @@ services:
     # configure BOT_API_KEYS / ADMIN_API_KEYS for this deployment.
     env_file:
       - .env
+    environment:
+      # Refuses to start with the public dev keys. Only on a trusted
+      # network, run with POKER_ENV=development docker compose up.
+      POKER_ENV: ${POKER_ENV:-production}
     restart: unless-stopped
 
   # Public HTTPS URL via an outbound Cloudflare quick tunnel (no account needed).

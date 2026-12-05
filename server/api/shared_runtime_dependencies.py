@@ -6,7 +6,11 @@ from fastapi import HTTPException, status
 
 from game import GameService
 from game.tournament import Tournament
-from server.server_settings import load_admin_api_keys, load_api_keys
+from server.server_settings import (
+    check_production_keys,
+    load_admin_api_keys,
+    load_api_keys,
+)
 from server.websocket_connection_manager import ConnectionManager
 
 
@@ -42,6 +46,7 @@ def _resolve_identity(
 # what lets an HTTP admin call and a websocket bot see the same match state.
 api_keys = load_api_keys()
 admin_api_keys = load_admin_api_keys()
+check_production_keys(api_keys, admin_keys=admin_api_keys)
 connections = ConnectionManager()
 games = GameService()
 games.set_event_handlers(

@@ -29,12 +29,7 @@ ADMIN="Authorization: Bearer $(grep '^POKER_ADMIN_API_KEY=' .env | cut -d= -f2-)
 
 1. Install and start Docker Desktop.
 2. `python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt && pip install -e .`
-3. `cp exampleenv .env`, then change the admin key in **both** places, or anyone who reads the README can run your tournament:
-   ```
-   POKER_ADMIN_API_KEY=<something-secret>
-   ADMIN_API_KEYS=admin:<same-secret>
-   ```
-   Leave `REGISTRATION_CODE=` empty; `up` generates one.
+3. Nothing to edit: `./scripts/event.sh up` creates `.env`, replaces the public dev keys with a private admin key (`POKER_ADMIN_API_KEY`) and generates the `REGISTRATION_CODE`. The server refuses to start in Docker with the dev keys, so a forgotten step fails loudly instead of leaving the tournament open to anyone who has read the README.
 
 ## Day before: rehearse
 
@@ -102,6 +97,7 @@ curl -s localhost:8000/v1/tournament | python3 -m json.tool   # bracket, table w
 
 | Problem | What to do |
 |---|---|
+| Server won't start; logs say `public dev keys` or `needs ADMIN_API_KEYS` | `.env` still has the README's dev keys. Run `./scripts/event.sh up`, which replaces them with private keys. Keys issued with `./scripts/event.sh key` are kept. |
 | A bot crashed or disconnected mid-game | Leave it. The turn timer auto-checks or auto-folds for it. If its owner restarts it with the same key, it is sent straight back to its table (or told it was knocked out). |
 | One table is holding up the round | `max_hands` and blind growth always end it eventually (neither can be switched off). To end it now, end that match from the admin API; its chip leader advances. |
 | Players say the URL stopped working | Cloudflare sometimes drops quick tunnels (log says `Tunnel not found`) and cloudflared never recovers by itself. Run `./scripts/event.sh newurl` and put the new URL on screen. Keys, the lobby and running games survive; bots must be restarted with the new `--server-url`. |

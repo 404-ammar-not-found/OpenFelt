@@ -46,7 +46,7 @@ Three layers with a strict dependency direction: **SDKs → HTTP/WS → server �
 **`server/`: FastAPI adapter.**
 - `server/api/shared_runtime_dependencies.py` builds the process-wide singletons: `api_keys` (key → player_id), `admin_api_keys`, `ConnectionManager`, `GameService`, `Tournament`. It wires their callbacks together and holds the auth helpers.
 - Routers in `server/api/routers/` are thin.
-- **All state is in memory.** Keys come from `BOT_API_KEYS` / `ADMIN_API_KEYS` env vars (format `id:key,id:key`; the dev keys in `server_settings.py` apply when unset). Keys added at runtime through `/v1/admin/players` or `/v1/register` are lost on restart.
+- **All state is in memory.** Keys come from `BOT_API_KEYS` / `ADMIN_API_KEYS` env vars (format `id:key,id:key`). With `POKER_ENV=production` (the Docker image and compose default) there is no fallback and the server refuses to start without an admin key or with any public dev key; otherwise the dev keys in `server_settings.py` apply when unset. `event.sh up` swaps the dev keys in `.env` for private ones. Keys added at runtime through `/v1/admin/players` or `/v1/register` are lost on restart.
 - `POST /v1/register` is self-service signup. It is disabled unless `REGISTRATION_CODE` is set.
 - `/v1/ws` is the realtime gateway. Bots receive `your_turn`, `action`, `showdown`, `match_ended`, and in tournaments `table_assigned` / `eliminated` / `tournament_ended`.
 

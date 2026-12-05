@@ -11,6 +11,22 @@ DEFAULT_ADMIN_API_KEYS: Dict[str, str] = {
     "admin-dev-key": "admin-dev",
 }
 
+# Published in this repo and in exampleenv, so anyone can use them.
+PUBLIC_DEV_KEYS = frozenset(DEFAULT_API_KEYS) | frozenset(
+    DEFAULT_ADMIN_API_KEYS
+)
+
+
+def is_production() -> bool:
+    """True when ``POKER_ENV=production``, which docker-compose sets.
+
+    Plain uvicorn and the test suite run in development, where falling back
+    to the dev keys keeps local setup to zero steps.
+    """
+    return os.getenv("POKER_ENV", "development").strip().lower() == (
+        "production"
+    )
+
 
 def _parse_key_mapping(raw_value: str) -> Dict[str, str]:
     """Parses ``id:key,id:key`` into a key -> id mapping.
@@ -32,28 +48,53 @@ def _parse_key_mapping(raw_value: str) -> Dict[str, str]:
     return key_mapping
 
 
-def load_api_keys() -> Dict[str, str]:
-    """Reads ``BOT_API_KEYS``, falling back to the dev keys.
+def _load(variable: str, dev_defaults: Dict[str, str]) -> Dict[str, str]:
+    """Parses ``variable``, falling back to the dev keys in development.
 
-    The dev keys also apply when the variable is set but contains no valid
-    pair, so a deployment must set at least one well-formed pair to avoid
-    exposing the well-known dev keys.
+    In development the dev keys also apply when the variable is set but has
+    no valid pair. Production never falls back: an empty result stays empty
+    so that ``check_production_keys`` can refuse to start.
     """
-    raw = os.getenv("BOT_API_KEYS", "").strip()
-    if not raw:
-        return dict(DEFAULT_API_KEYS)
+    keys = _parse_key_mapping(os.getenv(variable, "").strip())
+    if keys or is_production():
+        return keys
+    return dict(dev_defaults)
 
-    api_keys = _parse_key_mapping(raw)
 
-    return api_keys or dict(DEFAULT_API_KEYS)
+def load_api_keys() -> Dict[str, str]:
+    """Reads ``BOT_API_KEYS``. It may be empty in production, because
+    players can join through ``/v1/register`` instead."""
+    return _load("BOT_API_KEYS", DEFAULT_API_KEYS)
 
 
 def load_admin_api_keys() -> Dict[str, str]:
-    """Reads ``ADMIN_API_KEYS`` with the same fallback as ``load_api_keys``."""
-    raw = os.getenv("ADMIN_API_KEYS", "").strip()
-    if not raw:
-        return dict(DEFAULT_ADMIN_API_KEYS)
+    return _load("ADMIN_API_KEYS", DEFAULT_ADMIN_API_KEYS)
 
-    admin_keys = _parse_key_mapping(raw)
 
-    return admin_keys or dict(DEFAULT_ADMIN_API_KEYS)
+def check_production_keys(
+    api_keys: Dict[str, str], admin_keys: Dict[str, str]
+) -> None:
+    """Refuses to run a production server that anyone could administer.
+
+    Raises RuntimeError at startup, before the server accepts a request,
+    when no admin key is configured or when any configured key is one of
+    the public dev keys. Does nothing in development.
+    """
+    if not is_production():
+        return
+    if not admin_keys:
+        raise RuntimeError(
+            "POKER_ENV=production needs ADMIN_API_KEYS (format id:key)."
+            " Run ./scripts/event.sh up to generate one."
+        )
+    for variable, keys in (
+        ("ADMIN_API_KEYS", admin_keys),
+        ("BOT_API_KEYS", api_keys),
+    ):
+        public = sorted(PUBLIC_DEV_KEYS.intersection(keys))
+        if public:
+            raise RuntimeError(
+                f"{variable} contains public dev keys {public}; anyone"
+                " could use them. Replace them with random keys, e.g."
+                " openssl rand -hex 16."
+            )

@@ -139,18 +139,20 @@ The `exampleenv` file ships dev keys (`admin-dev-key`, `dev-key-1` … `dev-key-
 # 1. Configure environment variables (dev keys included)
 cp exampleenv .env
 
-# 2. Build and start the containerised server
-docker compose up --build -d
+# 2. Build and start the containerised server. Containers run in production
+#    mode, which refuses the public dev keys in exampleenv; on your own
+#    machine, opt back into them explicitly:
+POKER_ENV=development docker compose up --build -d
 
 # 3. Verify it is running
 curl http://127.0.0.1:8000/health
 ```
 
-The image (`Dockerfile`) contains only the server and engine — the SDKs, examples, and tests are used from your local checkout, connecting to `http://127.0.0.1:8000` as usual. API keys come from `.env` (`BOT_API_KEYS` / `ADMIN_API_KEYS`; dev keys apply when unset), and the container defines a healthcheck against `/health`. To run the container directly instead of via compose:
+The image (`Dockerfile`) contains only the server and engine — the SDKs, examples, and tests are used from your local checkout, connecting to `http://127.0.0.1:8000` as usual. API keys come from `.env` (`BOT_API_KEYS` / `ADMIN_API_KEYS`). The image sets `POKER_ENV=production`, so the server refuses to start without a private admin key or with any of the public dev keys; `./scripts/event.sh up` generates private keys for you. The container defines a healthcheck against `/health`. To run the container directly instead of via compose:
 
 ```bash
 docker build -t poker-bot-server .
-docker run --rm -p 8000:8000 --env-file .env poker-bot-server
+docker run --rm -p 8000:8000 --env-file .env -e POKER_ENV=development poker-bot-server
 ```
 
 ### Run on restricted Wi-Fi (eduroam, hotel, conference)
@@ -198,7 +200,7 @@ POKER_SERVER_URL=https://<that-url> python examples/bots/remote/simulate_devices
 
 It prints the bracket and champion and exits non-zero if any bot failed; per-bot logs land in `sim_logs/`. Expect ~45s through the tunnel vs ~1s on localhost — that's network round-trips, well inside the turn timer. The `device-*` bots it registers stay until the server restarts (`docker compose restart poker-server`).
 
-> The URL is public and changes on every restart. Set real `BOT_API_KEYS` / `ADMIN_API_KEYS` in `.env` before tunnelling — the dev keys are in this README.
+> The URL is public and changes on every restart. The server refuses to start in Docker with the dev keys from this README; `./scripts/event.sh up` replaces them with private keys in `.env`.
 
 
 **Fastest path to a full game** — example scripts auto-start the server if needed:
