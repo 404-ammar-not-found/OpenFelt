@@ -13,7 +13,7 @@ cp exampleenv .env                                            # dev keys
 uvicorn --app-dir src server.run_poker_server:app --reload --port 8000      # run server
 docker compose up --build -d                                  # or containerised
 
-pytest                                  # all tests (integration ones auto-start a server on :8000)
+pytest                                  # all tests (integration ones auto-start a server on :8765)
 pytest -m "not integration"             # fast unit suite
 pytest tests/test_tournament.py::TestSplitting -v               # single class/test
 

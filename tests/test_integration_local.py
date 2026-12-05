@@ -26,11 +26,28 @@ from player_sdk.testing import ensure_server_running, play_local_match
 pytestmark = pytest.mark.integration
 
 
-@pytest.fixture(scope="module")
-def server_url() -> str:
-    configuration = AdminSDKConfiguration.from_environment()
-    ensure_server_running(configuration.base_url)
-    return configuration.base_url
+# Its own port and environment, so the tests never reuse a real event
+# server on 8000 or pick up keys from the shell or .env. The server they
+# start inherits this environment and so serves the dev keys.
+TEST_URL = "http://127.0.0.1:8765"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def server_url():
+    with pytest.MonkeyPatch.context() as env:
+        for name in (
+            "POKER_ENV",
+            "ADMIN_API_KEYS",
+            "BOT_API_KEYS",
+            "POKER_DB_PATH",
+            "REGISTRATION_CODE",
+            "POKER_API_KEY",
+        ):
+            env.delenv(name, raising=False)
+        env.setenv("POKER_SERVER_URL", TEST_URL)
+        env.setenv("POKER_ADMIN_API_KEY", "admin-dev-key")
+        ensure_server_running(TEST_URL)
+        yield TEST_URL
 
 
 @pytest.fixture
@@ -75,6 +92,7 @@ class TestLocalMatchHarness:
         # took over a minute and depended on the cards.
         result = play_local_match(
             [AllInBot(), AllInBot()],
+            base_url=TEST_URL,
             starting_stack=200,
             turn_timeout_seconds=8,
             max_duration_seconds=120,
@@ -87,6 +105,7 @@ class TestLocalMatchHarness:
     def test_max_hands_caps_the_match(self, server_url, admin):
         result = play_local_match(
             [ExampleConservativeBot(), ExampleConservativeBot()],
+            base_url=TEST_URL,
             starting_stack=500,
             turn_timeout_seconds=8,
             max_hands=3,
