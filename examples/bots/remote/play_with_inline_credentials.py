@@ -5,8 +5,9 @@ import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+for _path in (PROJECT_ROOT, PROJECT_ROOT / "src"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from examples.bots.conservative_bot import ExampleConservativeBot
 from player_sdk import play
@@ -20,9 +21,9 @@ def main() -> None:
         client = OpenAI()
         client.responses.create(model=..., input=...)
 
-    Here the bot is the "model" and no client is instantiated at
-    all — api_key, server_url, and match_id are mandatory and are
-    passed straight through the call:
+    Here the bot is the "model" and no client is instantiated at all.
+    api_key, server_url and match_id are mandatory and are passed straight
+    through the call:
 
         play(MyBot(), api_key=..., server_url=..., match_id=...)
     """

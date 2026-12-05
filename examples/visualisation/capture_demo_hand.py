@@ -24,8 +24,9 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 from uuid import uuid4
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+for _path in (PROJECT_ROOT, PROJECT_ROOT / "src"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from admin_sdk import AdminSDKClient, AdminSDKConfiguration
 from admin_sdk.models import MatchCreationOptions
@@ -54,7 +55,6 @@ class DemoBot(PokerBot):
     """Loose-passive bot that sprinkles in raises so demo hands run deep."""
 
     def __init__(self, seed: int) -> None:
-        """Initialises the bot with a deterministic random stream."""
         self._rng = random.Random(seed)
 
     def act(self, game_state: GameState) -> Action:

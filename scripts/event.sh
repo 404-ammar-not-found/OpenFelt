@@ -6,13 +6,36 @@
 #   ./scripts/event.sh newurl     tunnel died? get a fresh URL (keys + games survive)
 #   ./scripts/event.sh key NAME   issue a key on the spot (live + saved to .env)
 #   ./scripts/event.sh rehearse   10 bots play a tournament through the tunnel
-#   ./scripts/event.sh reset      restart server: wipes tournament + self-registered keys
+#   ./scripts/event.sh reset      restart server: wipes the tournament, keeps every key
+#   ./scripts/event.sh wipe       delete all keys and settings for a fresh event
 #   ./scripts/event.sh logs       follow server logs
 #   ./scripts/event.sh down       stop everything
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 compose() { docker compose --profile tunnel "$@"; }
+
+# setenv KEY VALUE: replace (or add) one line of .env.
+setenv() {
+  grep -v "^$1=" .env > .env.tmp || true
+  echo "$1=$2" >> .env.tmp && mv .env.tmp .env
+}
+
+# The server refuses the public dev keys from exampleenv in Docker, because
+# anyone with the tunnel URL could use them. Swap them for private keys.
+secure_keys() {
+  if grep -q '^ADMIN_API_KEYS=.*admin-dev-key' .env; then
+    local k; k=$(openssl rand -hex 16)
+    setenv ADMIN_API_KEYS "admin:$k"
+    setenv POKER_ADMIN_API_KEY "$k"
+    echo "Generated a private admin key (POKER_ADMIN_API_KEY in .env)"
+  fi
+  local bots
+  bots=$(grep '^BOT_API_KEYS=' .env | cut -d= -f2- | tr ',' '\n' \
+    | grep -v ':dev-key-[0-9]*$' | paste -sd, - || true)
+  setenv BOT_API_KEYS "$bots"
+  grep -q '^POKER_API_KEY=dev-key-' .env && setenv POKER_API_KEY "" || true
+}
 
 url() {
   for _ in $(seq 30); do
@@ -39,7 +62,8 @@ alive() {
 
 case "${1:-}" in
   up)
-    [ -f .env ] || { cp exampleenv .env; echo "Created .env from exampleenv (dev keys — change before a real event)"; }
+    [ -f .env ] || { cp exampleenv .env; echo "Created .env from exampleenv"; }
+    secure_keys
     # Join code for self-registration (POST /v1/register); generated once, kept in .env.
     if ! grep -q '^REGISTRATION_CODE=.' .env; then
       grep -v '^REGISTRATION_CODE=' .env > .env.tmp || true
@@ -96,6 +120,11 @@ case "${1:-}" in
     POKER_SERVER_URL=$(url) python examples/bots/remote/simulate_devices.py --bots "${2:-10}"
     ;;
   reset) compose restart poker-server ;;
+  wipe)
+    read -r -p "Delete every registered key and setting? [y/N] " ok
+    [ "$ok" = y ] || exit 1
+    compose down -v
+    ;;
   logs) compose logs -f poker-server ;;
   down) compose down ;;
   *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;

@@ -1,6 +1,8 @@
-"""Shared fixtures for the player SDK test suite."""
+"""Fixtures shared by the whole test suite."""
 
 from __future__ import annotations
+
+import random
 
 import pytest
 
@@ -13,6 +15,14 @@ POKER_ENV_KEYS = (
     "POKER_PLAYER_ID",
     "POKER_TIMEOUT_SECONDS",
 )
+
+
+@pytest.fixture(autouse=True)
+def restore_random_state():
+    """Tests that seed the global RNG must not fix it for later tests."""
+    state = random.getstate()
+    yield
+    random.setstate(state)
 
 
 @pytest.fixture

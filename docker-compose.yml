@@ -8,6 +8,15 @@ services:
     # configure BOT_API_KEYS / ADMIN_API_KEYS for this deployment.
     env_file:
       - .env
+    environment:
+      # Refuses to start with the public dev keys. Only on a trusted
+      # network, run with POKER_ENV=development docker compose up.
+      POKER_ENV: ${POKER_ENV:-production}
+      # Registered keys and registration settings survive restarts here.
+      # ./scripts/event.sh wipe deletes the volume for a fresh event.
+      POKER_DB_PATH: /app/data/poker.db
+    volumes:
+      - poker-data:/app/data
     restart: unless-stopped
 
   # Public HTTPS URL via an outbound Cloudflare quick tunnel (no account needed).
@@ -21,3 +30,6 @@ services:
       - poker-server
     profiles: [tunnel]
     restart: unless-stopped
+
+volumes:
+  poker-data:

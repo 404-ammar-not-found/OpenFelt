@@ -1,7 +1,8 @@
 """Rehearse an event: N bots, each in its own process, play a tournament.
 
-Each bot is a separate OS process with its own websocket — the same as
-N laptops — so pointing it at the tunnel URL exercises the real path:
+Each bot is a separate OS process with its own websocket, which is what
+N laptops would give you, so pointing it at the tunnel URL exercises the
+real path:
 
     POKER_SERVER_URL=https://<random>.trycloudflare.com \
         python examples/bots/remote/simulate_devices.py --bots 10
@@ -18,8 +19,9 @@ import time
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+for _path in (PROJECT_ROOT, PROJECT_ROOT / "src"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from admin_sdk import AdminSDKClient, AdminSDKConfiguration
 
@@ -86,6 +88,9 @@ def main() -> None:
     failed = {pid: code for pid, code in failed.items() if code}
 
     final = admin.get_tournament()
+    for number, tables in enumerate(final["completed_rounds"], start=2):
+        winners = [t["winner"] for t in tables]
+        print(f"[sim] round {number} seats: {winners}")
     print(f"[sim] status: {final['status']}  champion: {final['champion']}")
     print(f"[sim] per-bot logs in {log_dir}")
     if failed or final["status"] != "finished":

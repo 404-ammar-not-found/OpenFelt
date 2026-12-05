@@ -1,9 +1,11 @@
 """Renders a captured demo hand into an animated GIF.
 
 Reads the frame data produced by ``capture_demo_hand.py`` (default
-``docs/demo_hand.json``) and draws an omniscient view of the hand —
-all hole cards face up, community cards, pots, bets, blinds, and the
-showdown result — as an animated GIF (default ``docs/demo.gif``).
+``docs/demo_hand.json``) and draws an omniscient view of the hand as an
+animated GIF (default ``docs/demo.gif``): every hole card face up, the
+community cards, pots, bets, blinds and the showdown result. It reads the
+admin state, so it is for spectators and must never be shown to players
+mid-hand.
 
 Usage:
     python examples/visualisation/render_demo_gif.py
@@ -25,8 +27,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+for _path in (PROJECT_ROOT, PROJECT_ROOT / "src"):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -290,7 +293,6 @@ class DemoGifRenderer:
     """Draws captured hand frames as GIF images."""
 
     def __init__(self, data: Mapping[str, Any]) -> None:
-        """Stores the captured payload and derives seat labels."""
         self.data = data
         meta = data["meta"]
         self.meta = meta
