@@ -10,8 +10,6 @@ from .poker_card import (
 
 class PokerDeck:
     def __init__(self):
-        """Stores a standard 52 card deck in a list"""
-
         self.deck_list = []
         for card_number in range(CARD_MIN_NUMBER, CARD_MAX_NUMBER + 1):
             for card_suit in CARD_SUIT_NAMES:
@@ -23,13 +21,11 @@ class PokerDeck:
         random.shuffle(self.deck_list)
 
     def draw_card(self):
-        """Draws a card from the shuffled deck"""
         if not self.deck_list:
             raise RuntimeError("Cannot draw from an empty deck")
         return self.deck_list.pop()
 
     def draw_cards(self, count: int):
-        """Draws multiple cards from the deck."""
         if count < 0:
             raise ValueError("count must be non-negative")
         if len(self.deck_list) < count:

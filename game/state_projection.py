@@ -12,7 +12,13 @@ def build_public_state(
     viewer_id: Optional[str],
     current_actor_index: Optional[int],
 ) -> Dict[str, Any]:
-    """Builds a public state payload for a player viewer."""
+    """State with hole cards redacted except ``viewer_id``'s own.
+
+    Holds only what a seated player could see at a real table: stacks,
+    bets, folds, the pot and the dealt community cards. ``viewer_id`` is
+    trusted as given, so a server caller must take it from the request's
+    API key and never from a client-supplied parameter.
+    """
     players_state = []
     for seat in runtime.players:
         entry: Dict[str, Any] = {
@@ -60,7 +66,6 @@ def build_admin_state(
     runtime: MatchRuntime,
     current_actor_index: Optional[int],
 ) -> Dict[str, Any]:
-    """Builds a full administrative state payload for a match."""
     players = [
         {
             "id": seat.player_id,

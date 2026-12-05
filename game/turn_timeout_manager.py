@@ -12,7 +12,12 @@ SubmitActionCallback = Callable[..., Awaitable[None]]
 
 
 class TurnTimeoutManager:
-    """Schedules and resolves per-turn timeouts."""
+    """Acts for a player whose turn clock runs out: check if legal, else fold.
+
+    The fallback is submitted with the turn's ``turn_id``. If the player
+    answered in the meantime, the turn has moved on and the engine rejects
+    the fallback as stale, so a turn is never acted on twice.
+    """
 
     def __init__(
         self,
@@ -21,7 +26,6 @@ class TurnTimeoutManager:
         submit_action: SubmitActionCallback,
         logger: Logger,
     ) -> None:
-        """Initialises timeout scheduling dependencies."""
         self._get_match = get_match
         self._submit_action = submit_action
         self._logger = logger
@@ -32,7 +36,6 @@ class TurnTimeoutManager:
         player_id: str,
         turn_id: int,
     ) -> None:
-        """Schedules a timeout task for the current turn."""
         self.cancel(runtime)
         runtime.turn_task = asyncio.create_task(
             self._timeout_task(
@@ -44,7 +47,6 @@ class TurnTimeoutManager:
         )
 
     def cancel(self, runtime: MatchRuntime) -> None:
-        """Cancels any active timeout task for the runtime."""
         task = runtime.turn_task
         if task is not None and not task.done():
             task.cancel()
@@ -57,7 +59,6 @@ class TurnTimeoutManager:
         turn_id: int,
         timeout_seconds: int,
     ) -> None:
-        """Executes fallback action submission when a turn times out."""
         try:
             await asyncio.sleep(timeout_seconds)
             runtime = self._get_match(match_id)

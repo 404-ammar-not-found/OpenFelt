@@ -7,7 +7,6 @@ from .match_runtime import MatchRuntime
 
 
 def legal_actions(runtime: MatchRuntime, actor_index: int) -> list[str]:
-    """Returns the legal actions for the acting player."""
     seat = runtime.players[actor_index]
     to_call = max(0, runtime.engine.call_amount - seat.curr_bet_amount)
 
@@ -25,7 +24,12 @@ def legal_actions(runtime: MatchRuntime, actor_index: int) -> list[str]:
 
 
 def min_raise_to(runtime: MatchRuntime, actor_index: int) -> int:
-    """Calculates the minimum allowed raise target."""
+    """Smallest legal street total for a bet or raise.
+
+    No-limit rule: a raise must grow the current bet by at least the
+    previous raise increment (``min_raise_size``) and never by less than
+    one big blind. An opening bet must be at least one big blind.
+    """
     seat = runtime.players[actor_index]
     to_call = max(0, runtime.engine.call_amount - seat.curr_bet_amount)
 
@@ -47,7 +51,6 @@ def apply_action(
     action: str,
     amount: Optional[int],
 ) -> Tuple[str, Optional[int]]:
-    """Validates and applies an action for the acting player."""
     seat = runtime.players[actor_index]
     to_call = max(0, runtime.engine.call_amount - seat.curr_bet_amount)
     legal = legal_actions(runtime, actor_index)
@@ -80,7 +83,6 @@ def _handle_fold(
     to_call: int,
     amount: Optional[int],
 ) -> Optional[int]:
-    """Applies a fold action for the acting player."""
     seat.fold()
     seat.has_moved = True
     return None
@@ -93,7 +95,6 @@ def _handle_check(
     to_call: int,
     amount: Optional[int],
 ) -> Optional[int]:
-    """Applies a check action for the acting player."""
     if to_call != 0:
         raise InvalidActionError("Cannot check when facing a bet")
     seat.check(runtime.engine.call_amount)
@@ -108,7 +109,6 @@ def _handle_call(
     to_call: int,
     amount: Optional[int],
 ) -> Optional[int]:
-    """Applies a call action for the acting player."""
     if to_call <= 0:
         raise InvalidActionError("Cannot call when no call amount is due")
     if to_call >= seat.curr_balance:
@@ -127,16 +127,17 @@ def _handle_bet(
     to_call: int,
     amount: Optional[int],
 ) -> Optional[int]:
-    """Applies a bet action for the acting player."""
     if amount is None:
         raise InvalidActionError("Bet requires an amount")
     if runtime.engine.call_amount != 0:
         raise InvalidActionError("Use raise_to when a bet already exists")
     minimum = int(runtime.engine.big_blind_amount)
-    if amount < minimum:
+    all_in_total = seat.curr_bet_amount + seat.curr_balance
+    # A player may always bet their whole stack, even below the big blind.
+    if amount < minimum and amount != all_in_total:
         raise InvalidActionError(f"Bet must be at least {minimum}")
 
-    target_total = min(seat.curr_bet_amount + seat.curr_balance, amount)
+    target_total = min(all_in_total, amount)
     placed = target_total - seat.curr_bet_amount
     if placed <= 0:
         raise InvalidActionError("Bet amount is too small")
@@ -160,12 +161,14 @@ def _handle_raise_to(
     to_call: int,
     amount: Optional[int],
 ) -> Optional[int]:
-    """Applies a raise-to action for the acting player."""
     if amount is None:
         raise InvalidActionError("raise_to requires an amount")
     minimum = min_raise_to(runtime, actor_index)
     maximum = seat.curr_bet_amount + seat.curr_balance
-    if amount < minimum:
+    # Going all-in is always allowed, even when the stack is short of a
+    # full raise. Only a non-all-in raise must reach the minimum.
+    short_all_in = amount == maximum and amount < minimum
+    if amount < minimum and not short_all_in:
         raise InvalidActionError(f"raise_to must be at least {minimum}")
     if amount > maximum:
         raise InvalidActionError(f"raise_to cannot exceed {maximum}")
@@ -175,6 +178,15 @@ def _handle_raise_to(
     runtime.engine.pot += commit_amount
     raise_size = amount - runtime.engine.call_amount
     runtime.engine.call_amount = amount
+    if short_all_in:
+        # An incomplete raise leaves the next full raise's size unchanged
+        # and does not reset who has acted: players who already moved
+        # simply owe the difference, because they now sit below
+        # call_amount.
+        # ponytail: those players may still re-raise, whereas strict TDA
+        # rules limit them to call or fold. Track "action reopened" per
+        # seat if a bot ever exploits this.
+        return amount
     runtime.min_raise_size = max(
         int(runtime.engine.big_blind_amount),
         raise_size,
@@ -195,7 +207,7 @@ _ACTION_HANDLERS: Dict[str, Callable[..., Optional[int]]] = {
 def next_eligible_player(
     runtime: MatchRuntime, start_index: int
 ) -> Optional[int]:
-    """Finds the next player who can still act."""
+    """First seat from ``start_index`` (inclusive) not folded or all-in."""
     count = len(runtime.players)
     for offset in range(count):
         index = (start_index + offset) % count
@@ -206,12 +218,10 @@ def next_eligible_player(
 
 
 def remaining_players(runtime: MatchRuntime) -> int:
-    """Returns the number of players who have not folded."""
     return sum(1 for seat in runtime.players if not seat.is_folded)
 
 
 def all_remaining_all_in(runtime: MatchRuntime) -> bool:
-    """Returns whether all non-folded players are all-in."""
     active = [seat for seat in runtime.players if not seat.is_folded]
     if len(active) <= 1:
         return False
@@ -221,7 +231,11 @@ def all_remaining_all_in(runtime: MatchRuntime) -> bool:
 def reset_acted_flags_after_aggression(
     runtime: MatchRuntime, aggressor_index: int
 ) -> None:
-    """Resets action flags after a bet or raise."""
+    """Reopens the action so every other live seat must respond again.
+
+    A bet or raise changes the price, so earlier checks and calls no longer
+    close the street. Only the aggressor counts as having moved.
+    """
     for index, seat in enumerate(runtime.players):
         if seat.is_folded or seat.is_all_in:
             continue
@@ -234,7 +248,6 @@ def _register_move(
     action: str,
     emitted_amount: Optional[int],
 ) -> None:
-    """Appends an action record to the current street registry."""
     move = (player_id, action, emitted_amount or 0)
     street = runtime.engine.curr_street
     registry = getattr(runtime.engine, f"{street}_moves", None)

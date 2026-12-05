@@ -19,7 +19,6 @@ LogEventCallback = Callable[[MatchRuntime, str, Dict[str, Any]], None]
 def prepare_turn_event(
     runtime: MatchRuntime, log_event: LogEventCallback
 ) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
-    """Builds the next turn event payload for the active player."""
     if runtime.status != "running":
         return None, None
 
@@ -61,7 +60,12 @@ def prepare_turn_event(
 def advance_and_settle_if_ready(
     runtime: MatchRuntime, log_event: LogEventCallback
 ) -> Optional[Dict[str, Any]]:
-    """Advances streets and resolves showdown when rounds are complete."""
+    """Moves past every settled street, settling the hand if it is over.
+
+    Loops because when all remaining players are all-in no one can act,
+    so the remaining streets are dealt out in one call. Returns the
+    showdown event, or None while the hand still needs a decision.
+    """
     if remaining_players(runtime) == 1:
         showdown = settle_fold_win(runtime)
         log_event(runtime, "showdown", {"results": showdown["results"]})
@@ -106,7 +110,6 @@ def advance_and_settle_if_ready(
 
 
 def current_actor_index(runtime: MatchRuntime) -> Optional[int]:
-    """Returns the current eligible actor index for the runtime."""
     if not runtime.players:
         return None
 
@@ -219,7 +222,9 @@ def resolve_match_progression(
             return None, broadcasts, turn_player_id, turn_event
 
         showdown = advance_and_settle_if_ready(runtime, log_event)
-        if showdown is None:  # defensive: never spin on an unsettleable hand
+        # Defensive: stop rather than loop forever on a hand that cannot
+        # be settled.
+        if showdown is None:
             return None, broadcasts, None, None
         broadcasts.append(showdown)
 
@@ -271,7 +276,6 @@ def _finish_match_if_over(
 
 
 def build_blind_events(runtime: MatchRuntime) -> List[Dict[str, Any]]:
-    """Builds action events for posted blinds at hand start."""
     if len(runtime.engine.preflop_moves) < 2:
         return []
 

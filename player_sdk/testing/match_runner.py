@@ -181,11 +181,11 @@ def act_for_player(
     Silently skips stale or superseded turns (e.g. when a timeout was
     already applied server-side).
     """
-    from urllib.parse import quote
-
-    viewer_query = f"viewer_id={quote(player_id)}"
     viewer_payload = http_json(
-        base_url, "GET", f"/v1/matches/{match_id}?{viewer_query}"
+        base_url,
+        "GET",
+        f"/v1/matches/{match_id}",
+        headers={"X-API-Key": api_key},
     )
     state_payload = viewer_payload.get("state", {})
     legal_actions = state_payload.get("legal_actions") or []

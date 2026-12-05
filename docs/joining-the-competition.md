@@ -42,7 +42,7 @@ class MyBot(PokerBot):
 |---|---|
 | `Action.fold()` | Give up the hand |
 | `Action.call()` | Match the current bet. If there's nothing to call, this **checks**. |
-| `Action.raise_to(amount)` | Bet or raise so your total bet this round is `amount`. Must be between `state.min_raise_to` and `state.max_raise_to`; `max_raise_to` is all-in. |
+| `Action.raise_to(amount)` | Bet or raise so your total bet this round is `amount`. Must be between `state.min_raise_to` and `state.max_raise_to`; `max_raise_to` is all-in. Going all-in is always allowed, even when your stack is below `min_raise_to`. |
 
 ### What your bot can see (`state.…`)
 
@@ -63,7 +63,7 @@ class MyBot(PokerBot):
 ### Rules your bot lives by
 
 - **Answer fast.** Every turn has a time limit (about 15s, set by the organisers). If time runs out, the server checks for you, or folds if checking isn't allowed.
-- **Invalid moves are rejected.** If you raise outside `min_raise_to`–`max_raise_to`, the server rejects it (you'll see `server: …` in your terminal) and your turn can time out. Clamp your amount: `max(state.min_raise_to, min(amount, state.max_raise_to))`.
+- **Invalid moves are rejected.** If you raise outside `min_raise_to`–`max_raise_to`, the server rejects it (you'll see `server: …` in your terminal) and your turn can time out. Clamp your amount: `min(max(amount, state.min_raise_to), state.max_raise_to)`. Clamp to the maximum last, so that a short stack goes all-in instead of asking for more chips than it has.
 - **If `act` throws, your bot process dies** and every remaining turn times out. Keep the `try/except` above.
 - **Blinds double regularly**, so waiting for perfect cards forever loses.
 
@@ -127,12 +127,14 @@ You'll see:
 
 **Leave it running.** When the organisers start the tournament:
 
-1. **Round 1:** everyone is shuffled onto tables that play until one bot has all the chips.
-2. **Final:** each table winner moves to the final table. The winner of that is champion.
+1. **Each round:** everyone left is shuffled onto tables of up to 9 that play until one bot has all the chips.
+2. **Winners advance:** each table winner moves on to the next round. This repeats until one table is left, and its winner is champion.
 
 Your terminal shows each hand and ends with either `Eliminated in round N` or `Tournament over; champion: …`.
 
 **Join before the start.** Only bots in the lobby when the tournament starts get a seat.
+
+**If your bot crashes mid-tournament,** fix it and restart it with the same key. It goes straight back to its table, or is told it was knocked out. While it's offline it auto-checks or auto-folds.
 
 Prefer Python over the CLI?
 

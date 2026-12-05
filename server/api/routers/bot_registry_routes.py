@@ -22,14 +22,7 @@ router = APIRouter(prefix="/v1", tags=["bots"])
 
 @router.get("/bots")
 async def list_bots() -> dict:
-    """Lists all registered bot identifiers.
-
-    Args:
-        None: This function does not take external arguments.
-
-    Returns:
-        dict: Mapping containing the available bot identifiers.
-    """
+    """Lists all registered bot identifiers."""
     return {"bots": list(api_keys.values())}
 
 
@@ -38,30 +31,21 @@ async def whoami(
     authorization: Optional[str] = Header(default=None),
     x_api_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Resolves the calling player's identity from their API key.
-
-    Args:
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_api_key (Optional[str]): Optional API key header value.
-
-    Returns:
-        dict: Mapping containing the resolved player identifier.
-    """
+    """Resolves the calling player's identity from their API key."""
     player_id = require_player_id(authorization, x_api_key)
     return {"player_id": player_id}
 
 
 @router.post("/register")
 async def register(request: RegisterRequest) -> dict:
-    """Self-service signup: claim a name, get a key. No admin needed.
+    """Self-service signup: claim a name and receive a key, no admin needed.
 
-    Off unless ``REGISTRATION_CODE`` is set; the code is shared in the
-    room so randoms who find the public tunnel URL can't join. Each
+    Disabled unless ``REGISTRATION_CODE`` is set. The code is shared in the
+    room so that strangers who find the public tunnel URL cannot join. Each
     name can be claimed once.
-
-    # ponytail: keys live in memory — a server restart frees every
-    # name and players re-register; persist to disk if that hurts.
     """
+    # ponytail: keys live in memory, so a server restart frees every name
+    # and players must re-register. Persist api_keys to disk if that hurts.
     expected = os.getenv("REGISTRATION_CODE", "")
     if not expected:
         raise HTTPException(403, "Self-registration is disabled")
@@ -80,16 +64,7 @@ async def create_player(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Creates a player and assigns an API key.
-
-    Args:
-        request (CreatePlayerRequest): Player creation payload.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing the created player and API key.
-    """
+    """Creates a player and assigns an API key."""
     require_admin_id(authorization, x_admin_key)
 
     if request.player_id in api_keys.values():
@@ -109,15 +84,7 @@ async def list_players(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Lists players and their assigned API keys.
-
-    Args:
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing player identifiers and API keys.
-    """
+    """Lists players and their assigned API keys."""
     require_admin_id(authorization, x_admin_key)
 
     players: Dict[str, List[str]] = {}
@@ -132,16 +99,7 @@ async def delete_player(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Deletes a player and revokes all mapped API keys.
-
-    Args:
-        player_id (str): Player identifier.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing deleted player details.
-    """
+    """Deletes a player and revokes all mapped API keys."""
     require_admin_id(authorization, x_admin_key)
 
     revoked_keys = [
@@ -164,17 +122,7 @@ async def rotate_player_key(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Rotates the API key for a player.
-
-    Args:
-        player_id (str): Player identifier.
-        request (RotatePlayerKeyRequest): Key rotation payload.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing old and new key details.
-    """
+    """Rotates the API key for a player."""
     require_admin_id(authorization, x_admin_key)
 
     old_keys = [key for key, value in api_keys.items() if value == player_id]

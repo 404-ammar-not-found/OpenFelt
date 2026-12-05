@@ -23,14 +23,7 @@ router = APIRouter(prefix="/v1", tags=["matches"])
 
 @router.get("/matches")
 async def list_matches() -> dict:
-    """Lists all available matches.
-
-    Args:
-        None: This function does not take external arguments.
-
-    Returns:
-        dict: Mapping containing the available matches.
-    """
+    """Lists all available matches."""
     return {"matches": games.list_matches()}
 
 
@@ -40,14 +33,7 @@ async def create_match(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Creates a new poker match.
-
-    Args:
-        request (CreateMatchRequest): Match creation payload.
-
-    Returns:
-        dict: Mapping containing the created match metadata and state.
-    """
+    """Creates a new poker match."""
     require_admin_id(authorization, x_admin_key)
 
     try:
@@ -82,17 +68,7 @@ async def start_match(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Starts an existing match.
-
-    Args:
-        match_id (str): Match identifier.
-        force (bool): Skip the player-readiness gate when True.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing the started match status.
-    """
+    """Starts an existing match."""
     require_admin_id(authorization, x_admin_key)
 
     try:
@@ -111,17 +87,22 @@ async def start_match(
 
 @router.get("/matches/{match_id}")
 async def get_match_state(
-    match_id: str, viewer_id: Optional[str] = Query(default=None)
+    match_id: str,
+    authorization: Optional[str] = Header(default=None),
+    x_api_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Gets the public state for a match.
+    """Public state of a match, plus the caller's own hole cards.
 
-    Args:
-        match_id (str): Match identifier.
-        viewer_id (Optional[str]): Optional viewer for private data.
-
-    Returns:
-        dict: Mapping containing the current match state.
+    Hole cards are shown only to the player whose API key made the request.
+    Without a key the caller is a spectator and sees no hole cards. A key
+    that is supplied but unknown is rejected with 401 rather than silently
+    downgraded, so a misconfigured bot fails loudly.
     """
+    # The viewer must come from the key and never from a parameter: any
+    # client-chosen viewer would let a bot read its opponents' cards.
+    viewer_id = None
+    if authorization or x_api_key:
+        viewer_id = require_player_id(authorization, x_api_key)
     try:
         state = games.get_public_state(match_id, viewer_id=viewer_id)
     except MatchNotFoundError as exc:
@@ -138,16 +119,7 @@ async def get_match_events(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=1000),
 ) -> dict:
-    """Gets paged events for a match.
-
-    Args:
-        match_id (str): Match identifier.
-        offset (int): Zero-based event offset.
-        limit (int): Maximum number of events to return.
-
-    Returns:
-        dict: Mapping containing paged event data.
-    """
+    """Gets paged events for a match."""
     try:
         payload = games.get_logs_page(match_id, offset=offset, limit=limit)
     except MatchNotFoundError as exc:
@@ -164,17 +136,7 @@ async def pause_match(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Pauses a running match by admin command.
-
-    Args:
-        match_id (str): Match identifier.
-        request (PauseMatchRequest): Pause command payload.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing pause command results.
-    """
+    """Pauses a running match by admin command."""
     admin_id = require_admin_id(authorization, x_admin_key)
 
     try:
@@ -196,17 +158,7 @@ async def resume_match(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Resumes a paused match by admin command.
-
-    Args:
-        match_id (str): Match identifier.
-        request (ResumeMatchRequest): Resume command payload.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing resume command results.
-    """
+    """Resumes a paused match by admin command."""
     admin_id = require_admin_id(authorization, x_admin_key)
 
     try:
@@ -228,17 +180,7 @@ async def end_match(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Ends an active match by admin command.
-
-    Args:
-        match_id (str): Match identifier.
-        request (EndMatchRequest): End command payload.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing end command results.
-    """
+    """Ends an active match by admin command."""
     admin_id = require_admin_id(authorization, x_admin_key)
 
     try:
@@ -264,16 +206,7 @@ async def get_match_full_state(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Gets the full private state for admin inspection.
-
-    Args:
-        match_id (str): Match identifier.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing full private state for the match.
-    """
+    """Gets the full private state for admin inspection."""
     require_admin_id(authorization, x_admin_key)
 
     try:
@@ -292,16 +225,7 @@ async def get_match_admin_actions(
     authorization: Optional[str] = Header(default=None),
     x_admin_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Gets the admin action history for a match.
-
-    Args:
-        match_id (str): Match identifier.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_admin_key (Optional[str]): Optional admin API key header value.
-
-    Returns:
-        dict: Mapping containing admin action entries for the match.
-    """
+    """Gets the admin action history for a match."""
     require_admin_id(authorization, x_admin_key)
 
     try:
@@ -321,17 +245,7 @@ async def submit_action_self(
     authorization: Optional[str] = Header(default=None),
     x_api_key: Optional[str] = Header(default=None),
 ) -> dict:
-    """Submits an action for the authenticated player.
-
-    Args:
-        match_id (str): Match identifier.
-        request (SubmitActionRequest): Action payload.
-        authorization (Optional[str]): Optional Bearer authorisation header.
-        x_api_key (Optional[str]): Optional API key header value.
-
-    Returns:
-        dict: Mapping indicating whether submission succeeded.
-    """
+    """Submits an action for the authenticated player."""
     player_id = require_player_id(authorization, x_api_key)
 
     try:

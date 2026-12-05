@@ -14,15 +14,6 @@ _SERVER_PROCESS: Optional[subprocess.Popen] = None
 
 
 def _healthcheck(base_url: str, timeout_seconds: float = 1.0) -> bool:
-    """Checks whether the poker server is reachable and healthy.
-
-    Args:
-        base_url (str): Server base URL.
-        timeout_seconds (float): Request timeout.
-
-    Returns:
-        bool: True when health endpoint responds with HTTP 200.
-    """
     try:
         payload = http_json(
             base_url, "GET", "/health", timeout_seconds=timeout_seconds
@@ -33,14 +24,7 @@ def _healthcheck(base_url: str, timeout_seconds: float = 1.0) -> bool:
 
 
 def _build_uvicorn_command(base_url: str) -> list[str]:
-    """Builds a uvicorn command matching the configured base URL.
-
-    Args:
-        base_url (str): Server base URL.
-
-    Returns:
-        list[str]: Command arguments for subprocess.Popen.
-    """
+    """uvicorn command that serves on the host and port of ``base_url``."""
     parsed = urlparse(base_url)
     host = parsed.hostname or "127.0.0.1"
     port = parsed.port or (443 if parsed.scheme == "https" else 8000)
@@ -83,13 +67,6 @@ def ensure_server_running(
 
     When the server at ``base_url`` is unreachable, a local uvicorn
     process is spawned (and terminated on interpreter exit).
-
-    Args:
-        base_url (str): Configured server base URL.
-        startup_timeout_seconds (float): Max wait for health readiness.
-
-    Returns:
-        None: This function does not return a value.
     """
     global _SERVER_PROCESS
 

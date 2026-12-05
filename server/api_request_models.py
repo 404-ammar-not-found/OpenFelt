@@ -23,8 +23,11 @@ class TournamentStartRequest(BaseModel):
     small_blind: int = Field(default=10, ge=1)
     big_blind: int = Field(default=20, ge=2)
     turn_timeout_seconds: int = Field(default=15, ge=2, le=120)
-    blind_increase_every_hands: Optional[int] = Field(default=10, ge=1)
-    max_hands: Optional[int] = Field(default=500, ge=1)
+    # Not Optional, unlike CreateMatchRequest: a round only advances when
+    # every table has finished, and these two are what force a table of
+    # passive or disconnected bots to finish.
+    blind_increase_every_hands: int = Field(default=10, ge=1)
+    max_hands: int = Field(default=500, ge=1)
 
 
 class SubmitActionRequest(BaseModel):

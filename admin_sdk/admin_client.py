@@ -6,17 +6,14 @@ from .models import EndMatchOptions, MatchCreationOptions
 
 
 class AdminSDKClient:
-    """Provides command-style admin operations for the poker server."""
+    """Synchronous client for the server's admin endpoints.
+
+    Every method accepts ``api_key_being_used`` to send a different admin
+    key for that one call, which lets a script act as several admins
+    without building a client per key.
+    """
 
     def __init__(self, configuration: AdminSDKConfiguration) -> None:
-        """Initialises the admin SDK client.
-
-        Args:
-            configuration (AdminSDKConfiguration): Client configuration values.
-
-        Returns:
-            None: This function does not return a value.
-        """
         self._configuration = configuration
         self._transport = AdminHTTPTransport(configuration)
 
@@ -25,15 +22,7 @@ class AdminSDKClient:
         options: MatchCreationOptions,
         api_key_being_used: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Creates a match with full admin configuration options.
-
-        Args:
-            options (MatchCreationOptions): Match creation options.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing server response details.
-        """
+        """Creates a match; it deals only after ``start_match``."""
         if options.number_of_bots_allowed < 2:
             raise ValueError("number_of_bots_allowed must be at least 2")
         if len(options.player_ids) != options.number_of_bots_allowed:
@@ -65,15 +54,10 @@ class AdminSDKClient:
         force: bool = False,
         api_key_being_used: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Starts (or arms) a created match.
+        """Arms a created match, which deals once every player connects.
 
-        Args:
-            match_id (str): Match identifier.
-            force (bool): Skip the player-readiness gate when True.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing server response details.
+        ``force=True`` skips that readiness gate and deals immediately, and
+        any absent player is then auto-checked or auto-folded on each turn.
         """
         force_flag = str(force).lower()
         return self._transport.request_json(
@@ -89,16 +73,6 @@ class AdminSDKClient:
         reason: Optional[str] = None,
         api_key_being_used: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Pauses a running match.
-
-        Args:
-            match_id (str): Match identifier.
-            reason (Optional[str]): Optional pause reason.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing server response details.
-        """
         return self._transport.request_json(
             "POST",
             f"/v1/matches/{match_id}/pause",
@@ -112,16 +86,6 @@ class AdminSDKClient:
         reason: Optional[str] = None,
         api_key_being_used: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Resumes a paused match.
-
-        Args:
-            match_id (str): Match identifier.
-            reason (Optional[str]): Optional resume reason.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing server response details.
-        """
         return self._transport.request_json(
             "POST",
             f"/v1/matches/{match_id}/resume",
@@ -135,16 +99,6 @@ class AdminSDKClient:
         options: Optional[EndMatchOptions] = None,
         api_key_being_used: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Ends an active match.
-
-        Args:
-            match_id (str): Match identifier.
-            options (Optional[EndMatchOptions]): End options payload.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing server response details.
-        """
         opts = options or EndMatchOptions()
         payload = {"reason": opts.reason, "mode": opts.mode}
         return self._transport.request_json(
@@ -157,15 +111,7 @@ class AdminSDKClient:
     def get_full_match_state(
         self, match_id: str, api_key_being_used: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Gets full private match state for admin inspection.
-
-        Args:
-            match_id (str): Match identifier.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing full private match state.
-        """
+        """Unredacted state, including every player's hole cards."""
         return self._transport.request_json(
             "GET",
             f"/v1/matches/{match_id}/full-state",
@@ -176,15 +122,6 @@ class AdminSDKClient:
     def get_match_admin_actions(
         self, match_id: str, api_key_being_used: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Gets admin action history for a match.
-
-        Args:
-            match_id (str): Match identifier.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing admin action entries.
-        """
         return self._transport.request_json(
             "GET",
             f"/v1/matches/{match_id}/admin-actions",
@@ -198,16 +135,6 @@ class AdminSDKClient:
         api_key: Optional[str] = None,
         api_key_being_used: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Creates a player and API key mapping.
-
-        Args:
-            player_id (str): Player identifier.
-            api_key (Optional[str]): Optional explicit API key to assign.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing player creation results.
-        """
         payload = {"player_id": player_id, "api_key": api_key}
         return self._transport.request_json(
             "POST",
@@ -219,14 +146,7 @@ class AdminSDKClient:
     def list_players(
         self, api_key_being_used: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Lists all players and their API keys.
-
-        Args:
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing player and key data.
-        """
+        """Lists all players and their API keys."""
         return self._transport.request_json(
             "GET",
             "/v1/admin/players",
@@ -237,15 +157,7 @@ class AdminSDKClient:
     def delete_player(
         self, player_id: str, api_key_being_used: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Deletes a player and revokes all API keys.
-
-        Args:
-            player_id (str): Player identifier.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing deletion results.
-        """
+        """Deletes a player and revokes all API keys."""
         return self._transport.request_json(
             "DELETE",
             f"/v1/admin/players/{player_id}",
@@ -259,16 +171,6 @@ class AdminSDKClient:
         api_key: Optional[str] = None,
         api_key_being_used: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Rotates the API key for a player.
-
-        Args:
-            player_id (str): Player identifier.
-            api_key (Optional[str]): Optional explicit replacement key.
-            api_key_being_used (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Mapping containing key rotation results.
-        """
         payload = {"api_key": api_key}
         return self._transport.request_json(
             "POST",
@@ -288,14 +190,10 @@ class AdminSDKClient:
     ) -> Dict[str, Any]:
         """Seats every connected bot and starts the tournament.
 
-        Args:
-            api_key_being_used (Optional[str]): Optional key override.
-            **settings: Optional overrides — ``starting_stack``,
-                ``small_blind``, ``big_blind``, ``turn_timeout_seconds``,
-                ``blind_increase_every_hands``, ``max_hands``.
-
-        Returns:
-            Dict[str, Any]: The tournament bracket snapshot.
+        ``settings`` are forwarded as the request body: ``starting_stack``,
+        ``small_blind``, ``big_blind``, ``turn_timeout_seconds``,
+        ``blind_increase_every_hands`` and ``max_hands``. Omitted ones use
+        the server defaults, and the last two cannot be set to ``None``.
         """
         return self._transport.request_json(
             "POST",
@@ -305,5 +203,4 @@ class AdminSDKClient:
         )
 
     def get_tournament(self) -> Dict[str, Any]:
-        """Returns the current tournament bracket."""
         return self._transport.request_json("GET", "/v1/tournament", None)

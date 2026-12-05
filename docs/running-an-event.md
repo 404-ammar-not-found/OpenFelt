@@ -76,15 +76,15 @@ It prints the URL and a ready-made `curl` signup command containing the join cod
 ```bash
 curl localhost:8000/v1/lobby          # bots currently connected and waiting
 ```
-Only bots that are **connected when you start** get seats. Wait until the lobby looks complete. Capacity is 10 tables, each holding up to `MAX_PLAYERS_PER_TABLE` (set in `game/game_service_core.py`).
+Only bots that are **connected when you start** get seats. Wait until the lobby looks complete. There is no player cap: tables hold at most 9 and the field is split across as many as it needs.
 
 **4. Start the tournament**
 ```bash
 curl -X POST localhost:8000/v1/tournament/start -H "$ADMIN" -H "Content-Type: application/json" \
   -d '{"starting_stack": 1000, "small_blind": 10, "big_blind": 20, "turn_timeout_seconds": 15, "blind_increase_every_hands": 10, "max_hands": 500}'
 ```
-- **Round 1:** players are split across up to 10 tables that play in parallel until one bot holds all the chips.
-- **Final:** the table winners play one final table, and its winner is the champion.
+- **Each round:** players are split across `ceil(players / 9)` even tables that play in parallel until one bot holds all the chips.
+- Table winners go into the next round, reshuffled the same way, until one table is left. Its winner is the champion. A round only advances once its slowest table finishes.
 - Blinds double every `blind_increase_every_hands` hands. If `max_hands` is reached, the chip leader advances.
 
 **5. Follow it**
@@ -102,7 +102,8 @@ curl -s localhost:8000/v1/tournament | python3 -m json.tool   # bracket, table w
 
 | Problem | What to do |
 |---|---|
-| A bot crashed or disconnected mid-game | Leave it. The turn timer auto-checks or auto-folds for it. |
+| A bot crashed or disconnected mid-game | Leave it. The turn timer auto-checks or auto-folds for it. If its owner restarts it with the same key, it is sent straight back to its table (or told it was knocked out). |
+| One table is holding up the round | `max_hands` and blind growth always end it eventually (neither can be switched off). To end it now, end that match from the admin API; its chip leader advances. |
 | Players say the URL stopped working | Cloudflare sometimes drops quick tunnels (log says `Tunnel not found`) and cloudflared never recovers by itself. Run `./scripts/event.sh newurl` and put the new URL on screen. Keys, the lobby and running games survive; bots must be restarted with the new `--server-url`. |
 | Your own laptop can't open a brand-new URL but phones can | macOS cached a "not found" from before the hostname existed. Wait a few minutes or run `sudo killall -HUP mDNSResponder`. |
 | You need to restart the server (`reset`) | Self-registered keys are **wiped**: everyone re-runs the signup curl (their name is free again). Keys from `event.sh key` survive. The URL stays the same. |

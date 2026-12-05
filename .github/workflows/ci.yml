@@ -37,3 +37,20 @@ jobs:
 
       - name: Compile all packages
         run: python -m compileall -q game server player_sdk admin_sdk
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: pip install -r requirements.txt && pip install -e ".[dev]"
+
+      # Integration tests start a local server; run them before releases.
+      - name: Pytest
+        run: pytest -m "not integration"

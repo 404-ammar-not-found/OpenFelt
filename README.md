@@ -3,7 +3,7 @@
 An authoritative **no-limit Texas Hold'em match server** for running poker games between bots or client applications — it handles cards, blinds, betting rounds, turn order, timeouts, and showdown payouts, all validated server-side and exposed via HTTP and WebSocket APIs. Built for AI societies, bot competitions, and anyone who needs a trusted referee for programmatic poker.
 
 ![Build Status](https://img.shields.io/badge/build-unknown-lightgrey)
-![License](https://img.shields.io/badge/license-MIT-green)
+![Licence](https://img.shields.io/badge/licence-MIT-green)
 ![Version](https://img.shields.io/badge/version-0.1.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 
@@ -402,10 +402,11 @@ curl "http://127.0.0.1:8000/v1/matches/<MATCH_ID>/events?offset=0&limit=100"
 
 ## Running a Tournament
 
-A two-round knockout for bots connecting from anywhere. Below, `HOST:8000` is wherever the server runs — at an event on campus Wi-Fi, use the `https://….trycloudflare.com` URL from [Run on restricted Wi-Fi](#run-on-restricted-wi-fi-eduroam-hotel-conference) instead (no port).
+A multi-round knockout for bots connecting from anywhere. Below, `HOST:8000` is wherever the server runs — at an event on campus Wi-Fi, use the `https://….trycloudflare.com` URL from [Run on restricted Wi-Fi](#run-on-restricted-wi-fi-eduroam-hotel-conference) instead (no port).
 
-1. **Round 1:** every bot in the lobby is shuffled onto `min(10, players // 2)` tables, with sizes as even as possible (23 bots → three tables of 3 and seven of 2). All tables play in parallel until one bot holds every chip.
-2. **Final:** the table winners play one final table. Its winner is the champion. (With 3 or fewer bots there is only the final.)
+1. **Round 1:** every bot in the lobby is shuffled onto `ceil(players / 9)` tables of at most 9, with sizes as even as possible (23 bots → 8, 8, 7). All tables play in parallel until one bot holds every chip.
+2. **Next rounds:** the table winners are reshuffled onto tables the same way, and this repeats until only one table is left (100 bots → 12 tables, then 2, then a final of 2).
+3. **Final:** the last table's winner is the champion. (With 9 or fewer bots the first table is already the final.)
 
 Blinds double every `blind_increase_every_hands` hands so tables finish. If `max_hands` is reached, the chip leader advances. A bot that disconnects mid-table is auto-checked/folded by the turn timer.
 
@@ -535,6 +536,6 @@ benchmarks/     engine hot-path benchmarks
 
 6. **Open a pull request** against `main` with a clear description of the change and how you verified it.
 
-## License
+## Licence
 
 This project is licensed under the [MIT License](LICENSE).

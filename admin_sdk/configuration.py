@@ -7,8 +7,6 @@ from dotenv import load_dotenv
 
 @dataclass
 class AdminSDKConfiguration:
-    """Stores configuration values used by the admin SDK client."""
-
     base_url: str
     admin_api_key: str
     timeout_seconds: float = 10.0
@@ -22,17 +20,6 @@ class AdminSDKConfiguration:
         timeout_env: str = "POKER_ADMIN_TIMEOUT_SECONDS",
         default_base_url: str = "http://127.0.0.1:8000",
     ) -> "AdminSDKConfiguration":
-        """Builds configuration values from environment variables.
-
-        Args:
-            base_url_env (str): Environment variable for the server base URL.
-            admin_key_env (str): Environment variable for the admin API key.
-            timeout_env (str): Environment variable for request timeout.
-            default_base_url (str): Fallback base URL if env unset.
-
-        Returns:
-            AdminSDKConfiguration: Values loaded from the environment.
-        """
         # Load .env when present so scripts do not rely on shell exports.
         load_dotenv()
         base_url = os.getenv(base_url_env, default_base_url).strip()

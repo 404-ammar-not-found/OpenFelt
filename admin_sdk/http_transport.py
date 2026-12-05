@@ -7,17 +7,7 @@ from .exceptions import AdminSDKAuthenticationError, AdminSDKRequestError
 
 
 class AdminHTTPTransport:
-    """Performs HTTP requests for admin SDK operations."""
-
     def __init__(self, configuration: AdminSDKConfiguration) -> None:
-        """Initialises the HTTP transport.
-
-        Args:
-            configuration (AdminSDKConfiguration): Client configuration values.
-
-        Returns:
-            None: This function does not return a value.
-        """
         self._configuration = configuration
 
     def request_json(
@@ -27,16 +17,10 @@ class AdminHTTPTransport:
         payload: Optional[Dict[str, Any]] = None,
         api_key_override: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Sends an HTTP request and returns parsed JSON.
+        """Sends a request and returns the JSON object in the response.
 
-        Args:
-            method (str): HTTP method value.
-            path (str): API path appended to the base URL.
-            payload (Optional[Dict[str, Any]]): JSON payload for request body.
-            api_key_override (Optional[str]): Optional key override.
-
-        Returns:
-            Dict[str, Any]: Parsed JSON response mapping.
+        A 401 or 403 raises ``AdminSDKAuthenticationError`` so that callers
+        can tell a bad key apart from any other failure.
         """
         base_url = self._configuration.base_url.rstrip("/")
         url = f"{base_url}{path}"

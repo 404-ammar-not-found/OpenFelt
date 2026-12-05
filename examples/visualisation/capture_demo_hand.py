@@ -54,7 +54,6 @@ class DemoBot(PokerBot):
     """Loose-passive bot that sprinkles in raises so demo hands run deep."""
 
     def __init__(self, seed: int) -> None:
-        """Initialises the bot with a deterministic random stream."""
         self._rng = random.Random(seed)
 
     def act(self, game_state: GameState) -> Action:

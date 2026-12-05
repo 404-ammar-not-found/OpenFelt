@@ -20,9 +20,9 @@ def main() -> None:
         client = OpenAI()
         client.responses.create(model=..., input=...)
 
-    Here the bot is the "model" and no client is instantiated at
-    all — api_key, server_url, and match_id are mandatory and are
-    passed straight through the call:
+    Here the bot is the "model" and no client is instantiated at all.
+    api_key, server_url and match_id are mandatory and are passed straight
+    through the call:
 
         play(MyBot(), api_key=..., server_url=..., match_id=...)
     """

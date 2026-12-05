@@ -169,7 +169,6 @@ class TestElimination:
 
 
 def passive_action(service: GameService, match_id: str) -> Optional[str]:
-    """Returns the current player id, or None when no turn is live."""
     state = service.get_public_state(match_id)
     return state.get("current_player_id")
 

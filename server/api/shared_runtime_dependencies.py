@@ -13,14 +13,10 @@ from server.websocket_connection_manager import ConnectionManager
 def extract_token(
     authorization: Optional[str], query_api_key: Optional[str]
 ) -> Optional[str]:
-    """Extracts the API token from request metadata.
+    """Returns the bearer token, else the query-string key.
 
-    Args:
-        authorization (Optional[str]): Authorisation header value.
-        query_api_key (Optional[str]): API key supplied in query parameters.
-
-    Returns:
-        Optional[str]: Extracted token value when available.
+    The query-string form exists because browser and most websocket
+    clients cannot set an ``Authorization`` header on the handshake.
     """
     if authorization:
         parts = authorization.strip().split(" ", 1)
@@ -34,16 +30,6 @@ def extract_token(
 def _resolve_identity(
     token: Optional[str], key_mapping: dict, error_message: str
 ) -> str:
-    """Resolves an identity from a key mapping.
-
-    Args:
-        token (Optional[str]): Candidate token extracted from the request.
-        key_mapping (dict): Mapping from API key to identity.
-        error_message (str): Error message for failed authentication.
-
-    Returns:
-        str: Identity mapped from the token.
-    """
     if token is None or token not in key_mapping:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -52,6 +38,8 @@ def _resolve_identity(
     return key_mapping[token]
 
 
+# Process-wide singletons. Every router imports these same objects, which is
+# what lets an HTTP admin call and a websocket bot see the same match state.
 api_keys = load_api_keys()
 admin_api_keys = load_admin_api_keys()
 connections = ConnectionManager()
@@ -69,15 +57,6 @@ def require_player_id(
     authorization: Optional[str],
     query_api_key: Optional[str],
 ) -> str:
-    """Resolves and validates the player id for the current request.
-
-    Args:
-        authorization (Optional[str]): Authorisation header value.
-        query_api_key (Optional[str]): API key supplied in query parameters.
-
-    Returns:
-        str: Player identifier mapped from a valid API key.
-    """
     token = extract_token(authorization, query_api_key)
     return _resolve_identity(token, api_keys, "Invalid API key")
 
@@ -86,14 +65,5 @@ def require_admin_id(
     authorization: Optional[str],
     query_api_key: Optional[str],
 ) -> str:
-    """Resolves and validates the admin id for privileged requests.
-
-    Args:
-        authorization (Optional[str]): Authorisation header value.
-        query_api_key (Optional[str]): API key supplied via header or query.
-
-    Returns:
-        str: Admin identifier mapped from a valid admin API key.
-    """
     token = extract_token(authorization, query_api_key)
     return _resolve_identity(token, admin_api_keys, "Invalid admin API key")

@@ -8,75 +8,43 @@ LOGGER = logging.getLogger(__name__)
 
 
 class ConnectionManager:
+    """Holds the one live websocket per player that events are sent to.
+
+    A player who connects again replaces their previous socket, so the
+    latest connection always receives events and an older one goes quiet.
+    """
+
     def __init__(self) -> None:
-        """Initialises the connection manager.
-
-        Args:
-            None: This function does not take external arguments.
-
-        Returns:
-            None: This function does not return a value.
-        """
         self._connections: Dict[str, WebSocket] = {}
         self._lock = asyncio.Lock()
 
     async def connect(self, player_id: str, websocket: WebSocket) -> None:
-        """Connects a player to the game.
-
-        Args:
-            player_id (str): Identifier for player.
-            websocket (WebSocket): Input value for websocket.
-
-        Returns:
-            None: This function does not return a value.
-        """
         await websocket.accept()
         async with self._lock:
             self._connections[player_id] = websocket
 
-    async def disconnect(self, player_id: str) -> None:
-        """Disconnects a player from the game.
+    async def disconnect(self, player_id: str, websocket: WebSocket) -> None:
+        """Forgets ``websocket`` only if it is still the player's live socket.
 
-        Args:
-            player_id (str): Identifier for player.
-
-        Returns:
-            None: This function does not return a value.
+        Through a tunnel the server often notices that a bot's old socket
+        died after the bot has already reconnected. Removing by player id
+        alone would then evict the new socket, and the bot would silently
+        stop receiving events while still connected.
         """
-        async with self._lock:
-            self._connections.pop(player_id, None)
+        await self._disconnect_if_current(player_id, websocket)
 
     def is_connected(self, player_id: str) -> bool:
-        """Checks whether a player currently has a live socket.
-
-        Args:
-            player_id (str): Identifier for player.
-
-        Returns:
-            bool: True when the player has an active connection.
-        """
         return player_id in self._connections
 
     def connected_ids(self) -> List[str]:
-        """Returns the ids of all currently connected players.
-
-        Args:
-            None: This function does not take external arguments.
-
-        Returns:
-            List[str]: Player ids with live connections.
-        """
         return list(self._connections.keys())
 
     async def send_to_player(self, player_id: str, payload: dict) -> None:
-        """Sends a message to a specific player.
+        """Sends ``payload`` if the player is connected, otherwise drops it.
 
-        Args:
-            player_id (str): Identifier for player.
-            payload (dict): Payload data used by this function.
-
-        Returns:
-            None: This function does not return a value.
+        Nothing is queued for offline players. A failed send is treated as
+        a dead socket and forgotten, so the caller is never interrupted by
+        one bot's broken connection.
         """
         async with self._lock:
             websocket = self._connections.get(player_id)
@@ -91,14 +59,11 @@ class ConnectionManager:
     async def broadcast_to_players(
         self, player_ids: Iterable[str], payload: dict
     ) -> None:
-        """Broadcasts a message to multiple players.
+        """Sends to every connected player concurrently.
 
-        Args:
-            player_ids (Iterable[str]): Input value for player ids.
-            payload (dict): Payload data used by this function.
-
-        Returns:
-            None: This function does not return a value.
+        Sends run outside the lock and in parallel so that one slow socket
+        cannot delay the rest of the table. Failed sockets are forgotten in
+        the same way as in ``send_to_player``.
         """
         targets: List[Tuple[str, WebSocket]] = []
         async with self._lock:
@@ -131,15 +96,6 @@ class ConnectionManager:
     async def _disconnect_if_current(
         self, player_id: str, websocket: WebSocket
     ) -> None:
-        """Disconnects a player if the provided websocket is the current one.
-
-        Args:
-            player_id (str): Identifier for player.
-            websocket (WebSocket): Input value for websocket.
-
-        Returns:
-            None: This function does not return a value.
-        """
         async with self._lock:
             current = self._connections.get(player_id)
             if current is websocket:

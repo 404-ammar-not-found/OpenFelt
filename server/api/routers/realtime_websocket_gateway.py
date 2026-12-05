@@ -16,6 +16,7 @@ from server.api.shared_runtime_dependencies import (
     connections,
     games,
     require_player_id,
+    tournament,
 )
 
 logger = logging.getLogger(__name__)
@@ -27,14 +28,11 @@ router = APIRouter(tags=["websocket"])
 async def websocket_gateway(
     websocket: WebSocket, api_key: Optional[str] = Query(default=None)
 ) -> None:
-    """Handles realtime game messages over a WebSocket connection.
+    """Authenticates a bot, then relays its actions until it disconnects.
 
-    Args:
-        websocket (WebSocket): Active websocket connection.
-        api_key (Optional[str]): Optional API key query parameter.
-
-    Returns:
-        None: This function does not return a value.
+    A JSON message of the wrong shape, or an illegal action, gets an
+    ``error`` reply and the loop continues. A frame that is not JSON at all
+    ends the connection, and the SDK then reconnects.
     """
     try:
         player_id = require_player_id(
@@ -48,6 +46,9 @@ async def websocket_gateway(
     await connections.send_to_player(
         player_id, {"type": "connected", "player_id": player_id}
     )
+    resync = tournament.resync_event(player_id)
+    if resync is not None:
+        await connections.send_to_player(player_id, resync)
     try:
         await games.on_player_connected(player_id)
     except Exception:
@@ -102,4 +103,6 @@ async def websocket_gateway(
                     player_id, {"type": "error", "error": str(exc)}
                 )
     except WebSocketDisconnect:
-        await connections.disconnect(player_id)
+        pass
+    finally:
+        await connections.disconnect(player_id, websocket)

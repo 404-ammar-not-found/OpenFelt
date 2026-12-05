@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import time
-import urllib.parse
 from typing import Any, Dict, Mapping, Optional, Tuple, Union
 
 from ._http import (
@@ -21,14 +20,12 @@ _MAX_TRANSIENT_FAILURES = 5
 def translate_action(
     action: Action, state: GameState
 ) -> Tuple[str, Optional[int]]:
-    """Converts an SDK action to an engine action and amount.
+    """Maps the SDK's three actions onto the engine's five.
 
-    Args:
-        action (Action): SDK action (fold/call/raise).
-        state (GameState): State the action applies to.
-
-    Returns:
-        Tuple[str, Optional[int]]: Engine action name and optional amount.
+    Bots only choose fold, call or raise. The engine distinguishes check
+    from call and bet from raise by whether a bet already stands, so
+    ``call`` becomes ``check`` when nothing is owed and ``raise`` becomes
+    ``bet`` when no one has bet this street.
     """
     if action.action_type == "fold":
         return "fold", None
@@ -86,7 +83,6 @@ class PokerEngineClient:
         self.last_state: Optional[GameState] = None
 
     def connect(self, api_key: Optional[str] = None) -> Dict[str, Any]:
-        """Connects to the engine, storing an optional API key."""
         if api_key is not None:
             self.api_key = api_key
         health = self._request("GET", "/health")
@@ -143,7 +139,6 @@ class PokerEngineClient:
     def receive_game_state(
         self, data: Union[str, Mapping[str, Any]]
     ) -> GameState:
-        """Converts incoming dict/JSON payload to structured GameState."""
         if isinstance(data, str):
             state = self.parser.parse_json(data, hero_index=self.player_index)
         else:
@@ -152,7 +147,6 @@ class PokerEngineClient:
         return state
 
     def is_bot_turn(self, game_state: Optional[GameState] = None) -> bool:
-        """Detects whether it is currently this bot's turn."""
         state = game_state or self.last_state
         if state is None:
             return False
@@ -161,22 +155,23 @@ class PokerEngineClient:
         return state.is_my_turn
 
     def get_action_history(self) -> Tuple[ActionRecord, ...]:
-        """Returns action history from the latest parsed game state."""
         if self.last_state is None:
             return ()
         return self.last_state.action_history
 
     def fetch_state_snapshot(self) -> GameState:
-        """Fetches the current viewer state without action history."""
+        """Fetches the current state without action history.
+
+        The server shows this bot's hole cards because ``_request`` sends
+        its API key; there is no way to ask for another player's view.
+        """
         self.resolve_identity()
-        query = urllib.parse.urlencode({"viewer_id": self.player_id})
-        payload = self._request("GET", f"/v1/matches/{self.match_id}?{query}")
+        payload = self._request("GET", f"/v1/matches/{self.match_id}")
         self._maybe_discover_seat(payload.get("state", {}))
         self._validate_membership(payload.get("state", {}))
         return self.receive_game_state(payload)
 
     def fetch_action_history(self, history_limit: int = 200) -> list[dict]:
-        """Fetches recent action events for the current match."""
         events_path = (
             f"/v1/matches/{self.match_id}/events"
             f"?offset=0&limit={max(1, history_limit)}"
@@ -187,10 +182,7 @@ class PokerEngineClient:
     def fetch_latest_state(self, history_limit: int = 200) -> GameState:
         """Fetches current state and recent history over HTTP."""
         self.resolve_identity()
-        query = urllib.parse.urlencode({"viewer_id": self.player_id})
-        state_payload = self._request(
-            "GET", f"/v1/matches/{self.match_id}?{query}"
-        )
+        state_payload = self._request("GET", f"/v1/matches/{self.match_id}")
         self._maybe_discover_seat(state_payload.get("state", {}))
         self._validate_membership(state_payload.get("state", {}))
 
@@ -226,7 +218,6 @@ class PokerEngineClient:
     def send_action(
         self, action: Action, game_state: Optional[GameState] = None
     ) -> Dict[str, Any]:
-        """Sends fold/call/raise action back to the running engine."""
         state = game_state or self.last_state
         if state is None:
             raise RuntimeError("GameState required to send action")

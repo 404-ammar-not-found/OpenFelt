@@ -151,7 +151,7 @@ class TestPlayOverWebsocket:
 
 
 class TestTournamentOverWebsocket:
-    def test_twelve_remote_bots_play_a_two_round_tournament(
+    def test_twelve_remote_bots_play_a_knockout_tournament(
         self, server_url, admin
     ):
         import time
@@ -202,9 +202,10 @@ class TestTournamentOverWebsocket:
             max_hands=200,
         )
         assert bracket["round"] == 1
-        assert (
-            sorted(len(t["player_ids"]) for t in bracket["tables"]) == [2] * 6
-        )
+        assert sorted(len(t["player_ids"]) for t in bracket["tables"]) == [
+            6,
+            6,
+        ]
 
         for thread in threads:
             thread.join(timeout=300)
@@ -214,7 +215,7 @@ class TestTournamentOverWebsocket:
         final = admin.get_tournament()
         assert final["status"] == "finished"
         round_one_winners = [t["winner"] for t in final["completed_rounds"][0]]
-        assert len(round_one_winners) == 6
+        assert len(round_one_winners) == 2
         assert sorted(final["tables"][0]["player_ids"]) == sorted(
             round_one_winners
         )
@@ -226,3 +227,46 @@ class TestTournamentOverWebsocket:
         for player_id, outcome in results.items():
             if player_id != champion:
                 assert outcome["type"] == "eliminated", player_id
+
+
+class TestHiddenInformation:
+    def _state(self, server_url, match_id, query="", key=None):
+        from player_sdk._http import http_json
+
+        headers = {"X-API-Key": key} if key else None
+        path = f"/v1/matches/{match_id}{query}"
+        return http_json(server_url, "GET", path, headers=headers)["state"]
+
+    def _dealt_match(self, admin):
+        match_id = create_match(admin)
+        admin.start_match(match_id, force=True)
+        return match_id
+
+    @staticmethod
+    def _cards_by_player(state):
+        return {
+            p["id"]: p["hole_cards"]
+            for p in state["players"]
+            if "hole_cards" in p
+        }
+
+    def test_naming_an_opponent_reveals_nothing_without_their_key(
+        self, server_url, admin
+    ):
+        match_id = self._dealt_match(admin)
+        state = self._state(server_url, match_id, "?viewer_id=dev-bot-2")
+        assert self._cards_by_player(state) == {}
+
+        state = self._state(
+            server_url, match_id, "?viewer_id=dev-bot-2", key="dev-key-1"
+        )
+        cards = self._cards_by_player(state)
+        assert list(cards) == ["dev-bot-1"]
+        assert len(cards["dev-bot-1"]) == 2
+
+    def test_invalid_key_is_rejected(self, server_url, admin):
+        from player_sdk._http import PlayerSDKAuthError
+
+        match_id = self._dealt_match(admin)
+        with pytest.raises(PlayerSDKAuthError):
+            self._state(server_url, match_id, key="not-a-real-key")

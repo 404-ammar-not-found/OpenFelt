@@ -54,20 +54,12 @@ class RealtimeBotRunner:
         verbose: bool = True,
         tournament: bool = False,
     ) -> None:
-        """Stores connection settings for the realtime runner.
+        """``match_id`` may be empty, in which case it is discovered.
 
-        Args:
-            base_url (str): Server base URL.
-            match_id (str): Match identifier, may be empty for
-                auto-discovery.
-            bot (PokerBot): Bot instance that provides actions.
-            player_id (Optional[str]): Explicit player identity.
-            api_key (Optional[str]): Bot API key.
-            timeout_seconds (float): HTTP request timeout.
-            verbose (bool): Prints progress when True.
-            tournament (bool): Waits in the lobby and follows table
-                assignments until eliminated or the tournament ends;
-                ``run`` then returns that final server event (a dict).
+        With ``tournament=True`` the runner waits in the lobby, follows
+        ``table_assigned`` events until it is eliminated or the tournament
+        ends, and ``run`` returns that final server event (a dict) instead
+        of a ``GameState``.
         """
         self.verbose = verbose
         self.tournament = tournament
@@ -83,16 +75,11 @@ class RealtimeBotRunner:
         self._recovery_failures = 0
 
     def run(self) -> Optional[GameState]:
-        """Plays the match over websocket until it finishes.
+        """Plays over websocket, reconnecting with backoff when dropped.
 
-        Returns:
-            Optional[GameState]: Final game state once the match
-            finishes.
-
-        Raises:
-            RealtimeUnavailableError: When the websocket transport
-                cannot be established.
-            PlayerSDKAuthError: When the API key is rejected.
+        Raises ``RealtimeUnavailableError`` only if the very first
+        connection fails, so ``transport="auto"`` can fall back to HTTP
+        polling. Once connected, later drops are retried indefinitely.
         """
         if not _WEBSOCKETS_AVAILABLE:
             raise RealtimeUnavailableError(
@@ -141,7 +128,9 @@ class RealtimeBotRunner:
                 raw = websocket.recv(timeout=_IDLE_CHECK_SECONDS)
             except TimeoutError:
                 if self.tournament and not self.client.match_id:
-                    continue  # idle in the lobby or between rounds
+                    # Idle in the lobby or between rounds: there is no
+                    # match to recover turns from yet.
+                    continue
                 state = self._recover_missed_events()
                 if state is not None and not self.tournament:
                     return state

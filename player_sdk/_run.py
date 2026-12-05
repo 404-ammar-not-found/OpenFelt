@@ -29,9 +29,9 @@ def play(
 ) -> Optional[GameState]:
     """Plays a match with one call.
 
-    ``api_key``, ``server_url``, and ``match_id`` are mandatory —
-    pass them explicitly, in the style of naming a model in the
-    OpenAI SDK:
+    ``api_key``, ``server_url`` and ``match_id`` are mandatory and must
+    be passed explicitly. Unlike the ``poker-bot`` CLI, this function
+    never reads environment variables or ``.env``:
 
         play(MyBot(), api_key="dev-key-1",
              server_url="http://host:8000", match_id="m_123")
@@ -99,14 +99,17 @@ def play_tournament(
 
     The bot connects over websocket, waits for the admin to start the
     tournament, plays whichever table it is seated at, and advances to
-    the final if it wins its table.
+    the next round each time it wins its table, until it is knocked out
+    or wins the tournament. If the connection drops, it reconnects and the
+    server tells it its current table again.
 
         play_tournament(MyBot(), api_key="dev-key-1",
                         server_url="http://host:8000")
 
     Returns:
-        dict: The final server event — ``{"type": "eliminated", ...}``
-        or ``{"type": "tournament_ended", "champion": ..., ...}``.
+        dict: The final server event, either
+        ``{"type": "eliminated", ...}`` or
+        ``{"type": "tournament_ended", "champion": ..., ...}``.
     """
     for label, value in (("api_key", api_key), ("server_url", server_url)):
         if not isinstance(value, str) or not value.strip():
@@ -260,14 +263,10 @@ def _finish(
 
 
 def load_bot_from_file(path: str | Path) -> PokerBot:
-    """Loads and instantiates a PokerBot subclass from a Python file.
+    """Instantiates the one PokerBot subclass defined in the file at ``path``.
 
-    Args:
-        path (str | Path): Path to a module defining exactly one
-            PokerBot subclass with a no-argument constructor.
-
-    Returns:
-        PokerBot: Instantiated bot.
+    The subclass must take no constructor arguments, because the CLI has no
+    way to pass any.
     """
     module_path = Path(path)
     if not module_path.is_file():
@@ -309,13 +308,9 @@ def _print_summary(state: GameState) -> None:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:
-    """CLI entry point: run a bot file against a remote match.
+    """Entry point for the ``poker-bot`` command and ``python -m player_sdk``.
 
-    Args:
-        argv (Optional[Sequence[str]]): Argument vector override.
-
-    Returns:
-        None: This function does not return a value.
+    ``argv`` exists so tests can drive the CLI without patching sys.argv.
     """
     parser = argparse.ArgumentParser(
         prog="python -m player_sdk",

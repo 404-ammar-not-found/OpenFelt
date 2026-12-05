@@ -34,10 +34,15 @@ MatchEndedCallback = Callable[[MatchRuntime], Awaitable[None]]
 
 
 class GameService:
-    """core game service with async server integration."""
+    """Owns every match and serialises each one's mutations.
+
+    Every mutation of a match runs under that match's ``runtime.lock``.
+    The service has no knowledge of sockets or HTTP: events leave only
+    through the callbacks registered with ``set_event_handlers`` and
+    ``set_match_ended_handler``, which the server wires to its websockets.
+    """
 
     def __init__(self) -> None:
-        """Initialises the game service and timeout scheduling."""
         self._matches: Dict[str, MatchRuntime] = {}
         self._broadcast_cb: Optional[BroadcastCallback] = None
         self._direct_cb: Optional[DirectCallback] = None
@@ -57,7 +62,6 @@ class GameService:
         connected_check: Optional[ConnectedCheckCallback] = None,
         match_ended_cb: Optional[MatchEndedCallback] = None,
     ) -> None:
-        """Registers broadcast, direct event, and connection callbacks."""
         self._broadcast_cb = broadcast_cb
         self._direct_cb = direct_cb
         self._connected_check = connected_check
@@ -66,7 +70,6 @@ class GameService:
     def set_match_ended_handler(
         self, match_ended_cb: Optional[MatchEndedCallback]
     ) -> None:
-        """Registers a callback fired after any match finishes."""
         self._match_ended_cb = match_ended_cb
 
     def create_match(
@@ -82,7 +85,6 @@ class GameService:
         wait_for_players: bool = True,
         blind_increase_every_hands: Optional[int] = None,
     ) -> MatchRuntime:
-        """Creates and stores a new match runtime."""
         if len(player_ids) < 2:
             raise MatchStateError("At least 2 players are required")
         if len(player_ids) > MAX_PLAYERS_PER_TABLE:
@@ -130,7 +132,6 @@ class GameService:
         return runtime
 
     def list_matches(self) -> List[Dict[str, Any]]:
-        """Returns summary metadata for all active matches."""
         return [
             {
                 "match_id": runtime.match_id,
@@ -142,7 +143,6 @@ class GameService:
         ]
 
     def get_match(self, match_id: str) -> MatchRuntime:
-        """Returns a match runtime by identifier."""
         runtime = self._matches.get(match_id)
         if runtime is None:
             raise MatchNotFoundError(match_id)
@@ -151,7 +151,7 @@ class GameService:
     def get_public_state(
         self, match_id: str, viewer_id: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Builds the public state payload for a match viewer."""
+        """State as ``viewer_id`` may see it: only their own hole cards."""
         runtime = self.get_match(match_id)
         actor_index = current_actor_index(runtime)
         return build_public_state(
@@ -160,15 +160,9 @@ class GameService:
             actor_index,
         )
 
-    def get_logs(self, match_id: str) -> List[Dict[str, Any]]:
-        """Returns the full in-memory event log for a match."""
-        runtime = self.get_match(match_id)
-        return list(runtime.action_log)
-
     def get_logs_page(
         self, match_id: str, *, offset: int = 0, limit: int = 100
     ) -> Dict[str, Any]:
-        """Returns a paginated slice of the event log for a match."""
         runtime = self.get_match(match_id)
 
         safe_offset = max(0, offset)
@@ -187,13 +181,12 @@ class GameService:
         }
 
     def get_full_state_for_admin(self, match_id: str) -> Dict[str, Any]:
-        """Builds the full administrative state payload for a match."""
+        """Unredacted state including every hole card, for admins only."""
         runtime = self.get_match(match_id)
         actor_index = current_actor_index(runtime)
         return build_admin_state(runtime, actor_index)
 
     def get_admin_actions(self, match_id: str) -> List[Dict[str, Any]]:
-        """Returns the audit trail of admin actions for a match."""
         runtime = self.get_match(match_id)
         return list(runtime.admin_actions)
 
@@ -223,7 +216,6 @@ class GameService:
         turn_event) like ``resolve_match_progression``.
         """
         runtime.status = "running"
-        runtime.updated_at = time.time()
         return resolve_match_progression(runtime, self._log_event)
 
     async def _announce_hand_opening(
@@ -277,7 +269,6 @@ class GameService:
                 and not self._all_players_connected(runtime)
             ):
                 self._log_event(runtime, "match_armed", {})
-                runtime.updated_at = time.time()
                 return {
                     "match_id": match_id,
                     "status": "waiting",
@@ -320,7 +311,6 @@ class GameService:
         turn_id: Optional[int],
         from_timeout: bool = False,
     ) -> None:
-        """Validates and applies a player action for the current turn."""
         runtime = self.get_match(match_id)
 
         timeout_event: Optional[Dict[str, Any]] = None
@@ -387,6 +377,11 @@ class GameService:
                 },
             )
 
+            # Pass the turn on before any street change, so a new street
+            # still opens left of the button rather than after this seat.
+            next_index = next_eligible_player(runtime, actor_index + 1)
+            if next_index is not None:
+                runtime.engine.turn_index = next_index
             showdown_event = advance_and_settle_if_ready(
                 runtime, self._log_event
             )
@@ -398,12 +393,6 @@ class GameService:
                     turn_event,
                 ) = resolve_match_progression(runtime, self._log_event)
             elif runtime.status == "running":
-                next_index = next_eligible_player(
-                    runtime,
-                    actor_index + 1,
-                )
-                if next_index is not None:
-                    runtime.engine.turn_index = next_index
                 turn_player_id, turn_event = prepare_turn_event(
                     runtime, self._log_event
                 )
@@ -430,7 +419,6 @@ class GameService:
     async def pause_match(
         self, match_id: str, admin_id: str, reason: Optional[str]
     ) -> Dict[str, Any]:
-        """Pauses a running match by administrative command."""
         runtime = self.get_match(match_id)
 
         async with runtime.lock:
@@ -442,7 +430,6 @@ class GameService:
             runtime.paused_at = time.time()
             runtime.paused_by = admin_id
             runtime.pause_reason = reason
-            runtime.updated_at = runtime.paused_at
             runtime.admin_actions.append(
                 {
                     "timestamp": runtime.paused_at,
@@ -469,7 +456,7 @@ class GameService:
     async def resume_match(
         self, match_id: str, admin_id: str, reason: Optional[str]
     ) -> Dict[str, Any]:
-        """Resumes a paused match and schedules the next turn."""
+        """Resumes a paused match and restarts the current turn's timer."""
         runtime = self.get_match(match_id)
         turn_player_id: Optional[str] = None
         turn_event: Optional[Dict[str, Any]] = None
@@ -480,7 +467,6 @@ class GameService:
 
             runtime.status = "running"
             runtime.resumed_at = time.time()
-            runtime.updated_at = runtime.resumed_at
             runtime.admin_actions.append(
                 {
                     "timestamp": runtime.resumed_at,
@@ -522,7 +508,6 @@ class GameService:
         reason: Optional[str],
         mode: str,
     ) -> Dict[str, Any]:
-        """Ends an active match and broadcasts final results."""
         runtime = self.get_match(match_id)
 
         async with runtime.lock:
@@ -531,18 +516,18 @@ class GameService:
 
             self._timeout_manager.cancel(runtime)
             if mode == "refund_committed":
+                # The whole hand, not just this street: earlier streets'
+                # chips are in the pot too and would otherwise vanish.
                 for seat in runtime.players:
-                    if seat.curr_bet_amount > 0:
-                        seat.curr_balance += seat.curr_bet_amount
-                        runtime.engine.pot -= seat.curr_bet_amount
-                        seat.curr_bet_amount = 0
-                runtime.engine.pot = max(0, runtime.engine.pot)
+                    seat.curr_balance += seat.hand_contribution
+                    seat.hand_contribution = 0
+                    seat.curr_bet_amount = 0
+                runtime.engine.pot = 0
 
             runtime.status = "finished"
             runtime.engine.curr_street = "admin_ended"
             runtime.end_reason = reason
             now = time.time()
-            runtime.updated_at = now
             runtime.admin_actions.append(
                 {
                     "timestamp": now,
@@ -593,7 +578,6 @@ class GameService:
     async def _broadcast_match_event(
         self, runtime: MatchRuntime, event: Dict[str, Any]
     ) -> None:
-        """Broadcasts an event to all players in a match."""
         if self._broadcast_cb is None:
             return
         await self._broadcast_cb(
@@ -604,7 +588,6 @@ class GameService:
     async def _send_turn_event(
         self, player_id: str, event: Dict[str, Any]
     ) -> None:
-        """Sends a direct turn event to a single player."""
         if self._direct_cb is None:
             return
         await self._direct_cb(player_id, event)
@@ -615,7 +598,6 @@ class GameService:
         event_type: str,
         payload: Dict[str, Any],
     ) -> None:
-        """Appends a timestamped event entry to the match log."""
         runtime.action_log.append(
             {
                 "timestamp": time.time(),

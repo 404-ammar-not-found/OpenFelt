@@ -27,18 +27,12 @@ def http_json(
     headers: Optional[Dict[str, str]] = None,
     timeout_seconds: float = 10.0,
 ) -> Dict[str, Any]:
-    """Sends an HTTP request and returns the parsed JSON object.
+    """Sends a request and returns the JSON object in the response.
 
-    Args:
-        base_url (str): Server base URL without trailing slash.
-        method (str): HTTP method value.
-        path (str): API path appended to the base URL.
-        payload (Optional[Dict[str, Any]]): JSON payload for request body.
-        headers (Optional[Dict[str, str]]): Extra request headers.
-        timeout_seconds (float): Request timeout in seconds.
-
-    Returns:
-        Dict[str, Any]: Parsed JSON object response.
+    Errors are split by status so callers can react differently: 401 and
+    403 raise ``PlayerSDKAuthError`` (stop, the key is wrong), 400 raises
+    ``PlayerSDKBadRequestError`` (usually a stale turn, so resync and carry
+    on), and anything else raises ``PlayerSDKError``.
     """
     url = f"{base_url.rstrip('/')}{path}"
 

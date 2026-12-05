@@ -1,39 +1,36 @@
-"""Two-round knockout tournament built on top of GameService matches.
+"""Multi-round knockout tournament built on top of GameService matches.
 
-Round 1 splits the entrants across up to ``MAX_TABLES`` parallel tables;
-each table plays until one player owns every chip (or the hand cap hits,
-in which case the chip leader advances). Round 2 is a single final table
-of the round-1 winners, whose winner is the champion.
+Each round splits the survivors across tables of at most
+``SEATS_PER_TABLE``; each table plays until one player owns every chip
+(or the hand cap hits, in which case the chip leader advances). Table
+winners are reshuffled into the next round until a single table is
+left; its winner is the champion.
 """
 
 from __future__ import annotations
 
 import asyncio
+import math
 import random
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from .game_domain_models import MatchStateError
-from .game_service_core import MAX_PLAYERS_PER_TABLE, GameService
+from .game_service_core import GameService
 from .match_runtime import MatchRuntime
 
-MAX_TABLES = 10
+SEATS_PER_TABLE = 9  # full ring
 SendCallback = Callable[[str, Dict[str, Any]], Awaitable[None]]
 
 
 def split_into_tables(player_ids: List[str]) -> List[List[str]]:
-    """Deals players round-robin onto ``min(10, n // 2)`` tables.
+    """Deals players round-robin onto ``ceil(n / SEATS_PER_TABLE)`` tables.
 
-    Table sizes differ by at most one and every table has >= 2 seats.
+    Table sizes differ by at most one and never exceed
+    ``SEATS_PER_TABLE``; with two or more players every table has >= 2.
     """
     if len(player_ids) < 2:
         raise MatchStateError("At least 2 players are required")
-    capacity = MAX_TABLES * MAX_PLAYERS_PER_TABLE
-    if len(player_ids) > capacity:
-        raise MatchStateError(
-            f"At most {capacity} players can enter"
-            f" ({len(player_ids)} connected)"
-        )
-    table_count = min(MAX_TABLES, len(player_ids) // 2)
+    table_count = math.ceil(len(player_ids) / SEATS_PER_TABLE)
     return [player_ids[i::table_count] for i in range(table_count)]
 
 
@@ -43,18 +40,22 @@ def table_winner(runtime: MatchRuntime) -> str:
     Natural ends already set ``winner_ids``; admin-ended tables fall
     back to the chip leader.
     """
-    # ponytail: ties go to the first listed seat; coin-flip if it matters.
+    # ponytail: a chip-count tie goes to the first listed seat. Use a coin
+    # flip if that ever decides a real event.
     if runtime.winner_ids:
         return runtime.winner_ids[0]
     return max(runtime.players, key=lambda seat: seat.curr_balance).player_id
 
 
 class Tournament:
-    """In-memory orchestrator for one two-round tournament.
+    """Runs one multi-round knockout on top of ``GameService`` matches.
 
-    # ponytail: one tournament per server process, in memory; persist
-    # state if surviving restarts ever matters.
+    The bracket advances from ``on_match_ended``, which the server registers
+    as the game service's match-ended callback.
     """
+
+    # ponytail: one tournament per server process, held in memory, so a
+    # restart loses the bracket. Persist it if surviving restarts matters.
 
     def __init__(
         self, games: GameService, send_cb: Optional[SendCallback] = None
@@ -71,7 +72,11 @@ class Tournament:
         self.champion: Optional[str] = None
 
     async def start(self, player_ids: List[str], **settings: Any) -> None:
-        """Seats the entrants and launches round 1 (or the final)."""
+        """Seats the entrants and deals round 1.
+
+        With nine or fewer entrants round 1 is a single table and is
+        therefore also the final.
+        """
         async with self._lock:
             if self.status == "running":
                 raise MatchStateError("A tournament is already running")
@@ -84,10 +89,7 @@ class Tournament:
             self.champion = None
             self.status = "running"
             try:
-                # A lone table is already the final.
-                launched = self._create_round(
-                    1 if len(groups) > 1 else 2, groups
-                )
+                launched = self._create_round(1, groups)
             except Exception:
                 self.status = "idle"
                 raise
@@ -122,8 +124,11 @@ class Tournament:
 
             if all(t["winner"] is not None for t in self.tables):
                 winners = [t["winner"] for t in self.tables]
-                if self.round == 1:
-                    launched = self._create_round(2, [winners])
+                if len(winners) > 1:
+                    groups = split_into_tables(
+                        random.sample(winners, len(winners))
+                    )
+                    launched = self._create_round(self.round + 1, groups)
                 else:
                     self.champion = winners[0]
                     self.status = "finished"
@@ -134,8 +139,38 @@ class Tournament:
             await self._notify(player_id, event)
         await self._start_tables(launched)
 
+    def resync_event(self, player_id: str) -> Optional[Dict[str, Any]]:
+        """The event that tells a reconnecting bot where it stands.
+
+        Events sent while a bot was offline are dropped, so a bot that
+        missed ``table_assigned`` would idle forever and one that missed
+        ``eliminated`` would never exit. Only replayed while running: a
+        finished tournament's entrants may be waiting for the next one.
+        """
+        if self.status != "running":
+            return None
+        rounds = self.history + [self.tables]
+        for number, tables in enumerate(rounds, start=1):
+            for table in tables:
+                if player_id not in table["player_ids"]:
+                    continue
+                if table["winner"] is None:
+                    return {
+                        "type": "table_assigned",
+                        "round": number,
+                        "match_id": table["match_id"],
+                        "player_ids": list(table["player_ids"]),
+                    }
+                if table["winner"] != player_id:
+                    return {
+                        "type": "eliminated",
+                        "round": number,
+                        "match_id": table["match_id"],
+                        "winner": table["winner"],
+                    }
+        return None
+
     def snapshot(self) -> Dict[str, Any]:
-        """Public view of the bracket."""
         return {
             "status": self.status,
             "round": self.round,
@@ -183,10 +218,14 @@ class Tournament:
     async def _start_tables(self, runtimes: List[MatchRuntime]) -> None:
         """Tells each player their table, then deals.
 
-        Runs outside the bracket lock: a table can finish during its own
-        opening deal, which re-enters ``on_match_ended``. Entrants come
-        from live connections, so tables are force-started; a bot that
-        drops is auto-checked/folded rather than stalling its table.
+        Runs outside the bracket lock because a table can finish during its
+        own opening deal (every seat all-in from the blinds), which
+        re-enters ``on_match_ended`` and would deadlock on the lock.
+
+        Tables are force-started because entrants were taken from live
+        connections. A bot that drops afterwards is auto-checked or
+        auto-folded by the turn timer rather than holding its table at the
+        readiness gate.
         """
         for runtime in runtimes:
             player_ids = [seat.player_id for seat in runtime.players]
