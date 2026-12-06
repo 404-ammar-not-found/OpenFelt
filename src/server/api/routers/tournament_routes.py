@@ -8,6 +8,7 @@ from game import MatchStateError
 from server.api.shared_runtime_dependencies import (
     api_keys,
     connections,
+    games,
     key_store,
     require_admin_id,
     tournament,
@@ -18,9 +19,18 @@ router = APIRouter(prefix="/v1", tags=["tournament"])
 
 
 def _lobby() -> list[str]:
-    """Bots with a live websocket whose key is still registered."""
+    """Bots with a live websocket, a valid key and no seat at a table.
+
+    A playing bot keeps its websocket open, so connectedness alone
+    would put seated bots back into the waiting room.
+    """
     registered = set(api_keys.values())
-    return [pid for pid in connections.connected_ids() if pid in registered]
+    seated = games.active_seated_player_ids()
+    return [
+        pid
+        for pid in connections.connected_ids()
+        if pid in registered and pid not in seated
+    ]
 
 
 @router.get("/lobby")

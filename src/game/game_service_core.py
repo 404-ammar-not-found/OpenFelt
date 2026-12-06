@@ -157,6 +157,18 @@ class GameService:
             for runtime in self._matches.values()
         ]
 
+    def active_seated_player_ids(self) -> set:
+        """Every player holding a seat in a match that is not finished.
+
+        The lobby uses this to keep seated players out of the waiting
+        room: a bot keeps its websocket open while it plays.
+        """
+        seated = set()
+        for runtime in self._matches.values():
+            if runtime.status in {"waiting", "running", "paused"}:
+                seated.update(seat.player_id for seat in runtime.players)
+        return seated
+
     def get_match(self, match_id: str) -> MatchRuntime:
         runtime = self._matches.get(match_id)
         if runtime is None:

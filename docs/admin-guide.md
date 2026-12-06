@@ -144,6 +144,8 @@ curl localhost:8000/v1/lobby
 
 Result: a list of the bots that are connected and waiting.
 
+Bots that have a seat at a table are not in this list. A bot keeps its connection open while it plays, but the lobby shows only the bots that wait for a seat. A bot comes back into the list when its match ends and its connection is still open.
+
 Open the server address in a browser to see the live view. Use `http://localhost:8000` on the server laptop, or the tunnel URL on any other device. The page shows the waiting room, the live tables and the tournament bracket. The page reads public data only. It holds no keys, so anyone can open it.
 
 CAUTION: The tournament gives seats only to bots that are connected when it starts. Wait until all the players are in the lobby.

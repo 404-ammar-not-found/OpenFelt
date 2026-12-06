@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import AsyncMock
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -20,9 +22,11 @@ def auth(key: str) -> dict:
 def client():
     deps.api_keys.update(PLAYERS)
     deps.admin_api_keys.update(ADMIN)
+    deps.games._matches.clear()
     try:
         yield TestClient(app)
     finally:
+        deps.games._matches.clear()
         for key in PLAYERS:
             deps.api_keys.pop(key, None)
         for key in ADMIN:
@@ -263,3 +267,38 @@ class TestActions:
         response = client.get("/openapi.json")
         paths = response.json()["paths"]
         assert "/" not in paths
+
+    def test_connected_player_without_a_seat_is_in_the_lobby(self, client):
+        deps.api_keys.update({"key-http-carol": "http-carol"})
+        deps.connections._connections["http-carol"] = AsyncMock()
+        try:
+            response = client.get("/v1/lobby")
+            assert response.json()["players"] == ["http-carol"]
+        finally:
+            deps.connections._connections.pop("http-carol", None)
+            deps.api_keys.pop("key-http-carol", None)
+
+    def test_seated_player_is_not_in_the_lobby(self, client, match_id):
+        deps.connections._connections["http-alice"] = AsyncMock()
+        try:
+            response = client.get("/v1/lobby")
+            assert "http-alice" not in response.json()["players"]
+        finally:
+            deps.connections._connections.pop("http-alice", None)
+
+    def test_seated_player_returns_to_the_lobby_when_the_match_ends(
+        self, client, match_id
+    ):
+        deps.connections._connections["http-alice"] = AsyncMock()
+        try:
+            lobby = client.get("/v1/lobby").json()["players"]
+            assert "http-alice" not in lobby
+            ended = client.post(
+                f"/v1/matches/{match_id}/end",
+                json={"reason": "test", "mode": "terminate_as_is"},
+                headers=auth("key-http-admin"),
+            )
+            assert ended.status_code == 200
+            assert "http-alice" in client.get("/v1/lobby").json()["players"]
+        finally:
+            deps.connections._connections.pop("http-alice", None)

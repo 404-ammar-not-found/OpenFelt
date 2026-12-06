@@ -285,7 +285,7 @@ All the paths start with `/v1`, except `/health`.
 | `POST /v1/matches/{id}/end` | Admin | Ends a match. Mode `terminate_as_is` or `refund_committed`. |
 | `GET /v1/matches/{id}/full-state` | Admin | The state with all the hole cards. |
 | `GET /v1/matches/{id}/admin-actions` | Admin | The admin actions on the match. |
-| `GET /v1/lobby` | None | The connected bots with a valid key. |
+| `GET /v1/lobby` | None | The connected bots with a valid key that have no seat at a table. |
 | `GET /v1/tournament` | None | The rounds, the tables, the winners and the champion. |
 | `POST /v1/tournament/start` | Admin | Starts the tournament with the bots in the lobby. |
 | `GET /v1/admin/registration` | Admin | Registration status. |
