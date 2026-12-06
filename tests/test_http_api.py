@@ -261,7 +261,7 @@ class TestActions:
         response = client.get("/")
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/html")
-        assert "Poker Bot Competition" in response.text
+        assert "OpenFelt" in response.text
 
     def test_dashboard_page_has_no_api_schema_entry(self, client):
         response = client.get("/openapi.json")
