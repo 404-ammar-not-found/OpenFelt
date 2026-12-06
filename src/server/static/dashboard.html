@@ -4,245 +4,236 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Poker Bot Competition</title>
-<meta name="description" content="Live view of the waiting room, tables and tournament bracket.">
+<meta name="description" content="Live view of the room, the hands and the tournament bracket.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500;0,700;1,400&display=swap">
 <style>
 :root {
-  --font-body: "Atkinson Hyperlegible", "Atkinson Hyperlegible fallback", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "JetBrains Mono fallback", ui-monospace, monospace;
-  --bg: #ffffff;
-  --nav: #ffffff;
-  --card: #f4f4f5;
-  --border: #d4d4d8;
-  --rule: #d4d4d8;
+  --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Courier New", monospace;
+  --bg: #0f0f12;
+  --board-bg: #141419;
+  --cell: #191920;
+  --border: #2b2b33;
+  --hair: #232329;
+  --text: #f4f4f5;
+  --muted: #a0a0ab;
+  --faint: #6e6e79;
+  --accent: #4f8cff;
+  --accent-soft: rgba(79, 140, 255, 0.12);
+  --live: #34d399;
+}
+[data-theme="light"] {
+  --bg: #f2f2f3;
+  --board-bg: #ffffff;
+  --cell: #fafafa;
+  --border: #d7d7db;
+  --hair: #e6e6e9;
   --text: #18181b;
   --muted: #52525b;
   --faint: #a1a1aa;
-  --accent: #3b82f6;
-  --accent-strong: #2563eb;
-  --felt: #14382a;
-  --felt-edge: #0d2b1f;
-  --dot: #22c55e;
-  --dot-off: #f59e0b;
-}
-[data-theme="dark"] {
-  --bg: #18181b;
-  --nav: #18181b;
-  --card: #27272a;
-  --border: #3f3f46;
-  --rule: rgba(255, 255, 255, 0.1);
-  --text: #fafafa;
-  --muted: #a1a1aa;
-  --faint: #71717a;
-  --felt: #123527;
-  --felt-edge: #0a2418;
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.08);
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.55;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  padding: 1.2rem 1rem 2.5rem;
 }
-a { color: inherit; }
-.container { max-width: 72rem; margin: 0 auto; padding: 0 1.5rem; }
-main { padding: 2rem 0 4rem; }
-main.container { padding-left: 1.5rem; padding-right: 1.5rem; }
+@media (min-width: 768px) { body { padding: 2rem 2rem 3rem; } }
 
-nav {
-  position: sticky; top: 0; z-index: 40;
-  background: var(--nav);
-  border-bottom: 1px solid var(--border);
+.board { max-width: 72rem; margin: 0 auto; background: var(--board-bg); border: 1px solid var(--border); }
+.brow { border-top: 1px solid var(--hair); }
+.brow:first-child { border-top: 0; }
+.pad { padding: 1.1rem 1.4rem; }
+@media (min-width: 768px) { .pad { padding: 1.3rem 1.8rem; } }
+
+.label {
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.22em;
+  text-transform: uppercase; color: var(--faint);
 }
-nav .container {
-  display: flex; align-items: center; justify-content: space-between;
-  padding-top: 0.9rem; padding-bottom: 0.9rem; gap: 1rem;
+.label .idx { color: var(--border); margin-right: 0.5rem; font-weight: 400; }
+[data-theme="light"] .label .idx { color: #c9c9cf; }
+
+.mast { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; padding: 0.9rem 1.4rem; }
+@media (min-width: 768px) { .mast { padding: 0.9rem 1.8rem; } }
+.wordmark { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.08em; white-space: nowrap; }
+.status-line {
+  flex: 1; text-align: center; font-size: 0.72rem; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 12rem;
 }
-.wordmark { font-size: 1.25rem; font-weight: 700; white-space: nowrap; }
-.nav-right { display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; }
-.live { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--font-mono); color: var(--muted); }
-.dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--dot); }
-.dot.off { background: var(--dot-off); }
-.updated { font-family: var(--font-mono); color: var(--faint); white-space: nowrap; }
+.mast-right { display: flex; align-items: center; gap: 0.9rem; }
+.updated { font-size: 0.68rem; color: var(--faint); white-space: nowrap; }
+.dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--live); flex: none; }
+.dot.off { background: #f59e0b; animation: blink 1.2s ease infinite; }
+@keyframes blink { 50% { opacity: 0.3; } }
 .icon-btn {
-  border: 1px solid var(--border); background: var(--card); color: var(--muted);
-  width: 2.2rem; height: 2.2rem; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); background: var(--cell); color: var(--muted);
+  width: 1.9rem; height: 1.9rem; display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer; padding: 0;
 }
 .icon-btn:hover { color: var(--text); }
-.icon-btn svg { width: 1.05rem; height: 1.05rem; }
+.icon-btn svg { width: 0.9rem; height: 0.9rem; }
 
-section { margin-top: 2.25rem; }
-.section-head { display: flex; align-items: baseline; justify-content: space-between; }
-.section-head h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
-.section-head .count {
-  font-family: var(--font-mono); font-size: 0.8rem; color: var(--faint);
-}
-hr.rule { border: 0; height: 2px; background: var(--rule); margin: 0.9rem 0; }
+.hand-grid { display: grid; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .hand-grid { grid-template-columns: 3fr 2fr; } }
+.hand-left { padding: 1.3rem 1.4rem 1.4rem; }
+@media (min-width: 900px) { .hand-left { padding: 1.5rem 1.8rem 1.6rem; } }
+.hand-right { border-top: 1px solid var(--hair); padding: 1.3rem 1.4rem; }
+@media (min-width: 900px) { .hand-right { border-top: 0; border-left: 1px solid var(--hair); } }
 
-.grid { display: grid; gap: 0.5rem; }
-.grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 640px) { .grid.two { grid-template-columns: 1fr; } }
+.hand-head { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.2rem; }
+.hand-head .where { font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.hand-head .where b { color: var(--text); }
+.stage-tabs { display: flex; gap: 0.35rem; margin-left: auto; flex-wrap: wrap; }
+.tab {
+  font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em;
+  border: 1px solid var(--border); background: var(--cell); color: var(--muted);
+  padding: 0.28rem 0.7rem; cursor: pointer;
+}
+.tab:hover { color: var(--text); }
+.tab.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 
-.hero {
-  display: grid; grid-template-columns: 5fr 7fr;
-  border: 1px solid var(--border); background: var(--card);
-}
-@media (max-width: 767px) { .hero { grid-template-columns: 1fr; } }
-.felt-wrap { position: relative; min-height: 20rem; }
-.felt {
-  position: absolute; inset: 0;
-  background:
-    radial-gradient(ellipse at center, #1c5c40 0%, var(--felt) 55%, var(--felt-edge) 100%);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(11.5rem + 0.586px) 100%, calc(11.5rem - 2.25rem + 0.586px) calc(100% - 2.25rem), 0 calc(100% - 2.25rem));
-}
-.felt-inner {
-  position: absolute; inset: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 1.1rem; padding: 1.5rem;
-}
-.felt-label {
-  font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.18em;
-  text-transform: uppercase; color: rgba(255, 255, 255, 0.55);
-}
-.felt-cards { display: flex; gap: 0.5rem; min-height: 5.6rem; align-items: center; }
-.felt-pot { font-family: var(--font-mono); color: rgba(255, 255, 255, 0.9); font-size: 0.95rem; }
-.felt-link {
-  position: absolute; left: 0; bottom: 0; height: 2.25rem; z-index: 2;
-  display: inline-flex; align-items: center; gap: 0.5rem; padding-left: 0.8rem;
-  width: calc(11.5rem - 2.25rem);
-  font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.06em;
-  color: rgba(255, 255, 255, 0.7); text-decoration: none;
-}
-.felt-link:hover { color: #ffffff; }
-.felt-link svg { width: 1rem; height: 1rem; color: var(--accent); }
+.slots { display: flex; gap: 0.5rem; }
+.slot { width: 3.4rem; height: 4.8rem; flex: none; }
 
 .pcard {
-  width: 3.1rem; height: 4.4rem; background: #ffffff; color: #18181b;
-  border: 1px solid #71717a; border-radius: 2px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  font-family: var(--font-mono); font-weight: 700; font-size: 1.05rem; line-height: 1.1;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  width: 100%; height: 100%; background: #ffffff; color: #1a1a1a;
+  border: 1px solid #9a9aa2; border-radius: 4px; position: relative;
+  font-family: var(--font-mono); font-weight: 700;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.3);
 }
-.pcard .suit { font-size: 1.15rem; }
-.pcard.red { color: #dc2626; }
+[data-theme="light"] .pcard { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+.pcard::before {
+  content: attr(data-rank); position: absolute; top: 0.32rem; left: 0.38rem;
+  font-size: 1rem; line-height: 1;
+}
+.pcard::after {
+  content: attr(data-suit); position: absolute; bottom: 0.38rem; right: 0.44rem;
+  font-size: 1.6rem; line-height: 1;
+}
+.pcard.red { color: #d92d3c; }
 .pcard.back {
-  background: repeating-linear-gradient(45deg, #3f3f46, #3f3f46 4px, #27272a 4px, #27272a 8px);
-  border-color: #18181b; color: transparent;
+  background: repeating-linear-gradient(45deg, #22325c 0 5px, #1b2a50 5px 10px);
+  border-color: #16224a; opacity: 0.55;
 }
-.pcard.small { width: 2.1rem; height: 3rem; font-size: 0.8rem; }
-.pcard.small .suit { font-size: 0.9rem; }
+.pcard.back::before, .pcard.back::after { content: ""; }
+.pcard.deal { animation: deal 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes deal { from { transform: translateY(-1.5rem) rotateX(30deg); opacity: 0; } }
 
-.hero-text { display: flex; flex-direction: column; justify-content: center; padding: 1.6rem 2rem; }
-.hero-text h1 { margin: 0; font-size: clamp(1.4rem, 3.2vw, 1.9rem); line-height: 1.25; }
-.hero-sub { margin: 0; color: var(--muted); max-width: 30rem; margin-top: 1rem; }
-.rotator { color: var(--accent); }
-.rotator .words { display: block; height: 1.25em; overflow: hidden; }
-.rotator .word { display: block; }
-.rotator .words { animation: rotator 10s infinite; }
-@keyframes rotator {
-  0%, 20% { transform: translateY(0); }
-  25%, 45% { transform: translateY(-20%); }
-  50%, 70% { transform: translateY(-40%); }
-  75%, 95% { transform: translateY(-60%); }
-  100% { transform: translateY(-80%); }
+.seatlist { margin-top: 1.3rem; }
+.seatrow {
+  display: grid; grid-template-columns: auto 1fr auto auto; align-items: baseline;
+  gap: 0.9rem; padding: 0.5rem 0.6rem 0.5rem 0.75rem;
+  border-top: 1px solid var(--hair); font-size: 0.8rem;
 }
-@media (prefers-reduced-motion: reduce) {
-  .rotator .words { animation: none; }
-  .dot { animation: none; }
+.seatrow:first-child { border-top: 1px solid var(--border); }
+.seatrow.acting {
+  background: var(--accent-soft); border-left: 3px solid var(--accent);
+  padding-left: calc(0.75rem - 3px);
 }
-.hero-stats {
-  margin-top: 1.6rem; padding-top: 1rem;
-  border-top: 2px solid var(--rule);
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;
-}
-@media (max-width: 767px) { .hero-stats { grid-template-columns: repeat(2, 1fr); } }
-.stat .num { font-family: var(--font-mono); font-size: 1.4rem; font-weight: 700; }
-.stat .lbl { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.seatrow .pip { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--border); align-self: center; }
+.seatrow.acting .pip { background: var(--accent); animation: blink 1.6s ease infinite; }
+.seatrow .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.seatrow.acting .who { color: var(--text); }
+.seatrow .bet { color: var(--accent); font-size: 0.72rem; min-width: 3.2rem; text-align: right; }
+.seatrow .stack { font-weight: 700; min-width: 4.5rem; text-align: right; }
+.seatrow .stack.leader::after { content: " ↑"; color: var(--accent); font-size: 0.7rem; }
+.seatrow .flag { grid-column: 2 / -1; font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); margin-top: -0.35rem; }
+.seatrow.folded .who { text-decoration: line-through; color: var(--faint); }
+.seatrow.folded .stack { color: var(--muted); font-weight: 400; }
+.seatrow.out { opacity: 0.38; }
 
-.chip {
-  background: var(--card); border: 1px solid var(--border);
-  padding: 0.55rem 0.8rem; font-family: var(--font-mono); font-size: 0.85rem;
-  display: flex; align-items: center; gap: 0.6rem; min-width: 0;
-}
-.chip .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chip .tick { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--dot); flex: none; }
-.empty {
-  background: var(--card); border: 1px solid var(--border); padding: 1.5rem;
-  color: var(--muted); font-size: 0.95rem;
-}
-.empty .mono { font-family: var(--font-mono); font-size: 0.8rem; color: var(--faint); }
+.hand-empty { color: var(--muted); font-family: var(--font-body); font-size: 0.95rem; padding: 0.4rem 0; }
+.hand-empty small { display: block; font-family: var(--font-mono); font-size: 0.7rem; color: var(--faint); margin-top: 0.3rem; }
 
-.card {
-  background: var(--card); border: 1px solid var(--border); padding: 1rem;
-  display: flex; flex-direction: column; gap: 0.75rem; min-width: 0;
-}
-.table-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; }
-.table-head .title { font-weight: 700; }
-.table-head .meta { font-family: var(--font-mono); font-size: 0.75rem; color: var(--faint); white-space: nowrap; }
-.badge {
-  font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase;
-  border: 1px solid var(--border); color: var(--muted); padding: 0.15rem 0.45rem; white-space: nowrap;
-}
-.badge.live { color: var(--accent-strong); border-color: var(--accent); }
-.prow {
-  display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 0.75rem;
-  align-items: baseline; padding: 0.3rem 0; border-bottom: 1px solid var(--rule);
-}
-.prow:last-child { border-bottom: 0; }
-.prow .who { font-family: var(--font-mono); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prow .stack { font-family: var(--font-mono); font-size: 0.85rem; text-align: right; }
-.prow .bar { grid-column: 1 / -1; height: 0.3rem; background: var(--border); overflow: hidden; }
-.prow .bar i { display: block; height: 100%; background: var(--accent); transition: width 0.6s ease; }
-.prow.acting .who::before {
-  content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%;
-  background: var(--accent); margin-right: 0.5rem; vertical-align: 0.05rem;
-  animation: pulse 1.6s ease infinite;
-}
-@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-.prow .flags { font-family: var(--font-mono); font-size: 0.65rem; color: var(--faint); }
-.prow.folded .who, .prow.folded .stack { color: var(--faint); text-decoration: line-through; }
-.table-foot {
-  display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;
-  font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted);
-}
-.table-foot .board { display: flex; gap: 0.25rem; }
+.figures { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--hair); border: 1px solid var(--hair); }
+.figure { background: var(--board-bg); padding: 1.1rem 1.2rem; }
+.figure .f-label { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--faint); }
+.figure .f-value { font-size: 2rem; font-weight: 700; line-height: 1.15; margin-top: 0.3rem; word-break: break-all; }
+.figure .f-value.small { font-size: 1.05rem; }
+.figure .f-value.accent { color: var(--accent); }
+.figure.wide { grid-column: 1 / -1; }
+.figure .f-value.tick { animation: tick 0.35s ease; }
+@keyframes tick { 35% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .pcard.deal, .f-value.tick, .token.pop { animation: none; } }
 
-.bracket { display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem; }
-.round-col { display: flex; flex-direction: column; gap: 0.5rem; min-width: 13rem; flex: 1; }
-.round-col .round-name {
-  font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.14em;
-  text-transform: uppercase; color: var(--faint); margin: 0 0 0.15rem;
-}
-.bracket-card {
-  background: var(--card); border: 1px solid var(--border); padding: 0.6rem 0.8rem;
-  font-family: var(--font-mono); font-size: 0.8rem;
-}
-.bracket-card .seat { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.12rem 0; }
-.bracket-card .seat.won { color: var(--accent-strong); font-weight: 700; }
-.bracket-card .seat.lost { color: var(--faint); text-decoration: line-through; }
+.statstrip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--hair); }
+.stat { background: var(--board-bg); padding: 0.9rem 1.4rem; display: flex; align-items: baseline; gap: 0.8rem; }
+.stat .n { font-size: 1.55rem; font-weight: 700; }
+.stat .l { font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); }
+@media (max-width: 640px) { .statstrip { grid-template-columns: repeat(2, 1fr); } }
 
-.champion {
-  border: 1px solid var(--accent); background: var(--card); padding: 1.5rem;
-  display: flex; flex-direction: column; gap: 0.4rem;
+.room-head { display: flex; align-items: baseline; gap: 1rem; }
+.room-head .big { margin-left: auto; font-size: 1.55rem; font-weight: 700; }
+.room-head .big small { font-size: 0.62rem; color: var(--faint); font-weight: 400; letter-spacing: 0.18em; text-transform: uppercase; margin-left: 0.4rem; }
+.tokens { display: flex; flex-wrap: wrap; gap: 1rem 1.3rem; margin-top: 0.9rem; }
+.token { display: flex; flex-direction: column; align-items: center; gap: 0.35rem; width: 6rem; }
+.token.pop { animation: pop 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+@keyframes pop { from { transform: scale(0.3); opacity: 0; } }
+.token .bubble {
+  width: 2.9rem; height: 2.9rem; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--cell);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.9rem; font-weight: 700; color: var(--muted);
 }
-.champion .lbl {
-  font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.22em;
-  text-transform: uppercase; color: var(--accent-strong);
-}
-.champion .name { font-size: 1.6rem; font-weight: 700; word-break: break-all; }
-.champion .sub { color: var(--muted); font-size: 0.9rem; }
+.token .id { font-size: 0.62rem; color: var(--muted); max-width: 6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-empty { color: var(--muted); font-family: var(--font-body); font-size: 0.95rem; margin-top: 0.7rem; }
+.room-empty small { display: block; font-family: var(--font-mono); font-size: 0.7rem; color: var(--faint); margin-top: 0.3rem; }
 
-footer {
-  border-top: 1px solid var(--border); margin-top: 3rem;
-  padding: 1.5rem 0; font-family: var(--font-mono); font-size: 0.75rem; color: var(--faint);
+.bracket { display: flex; gap: 1px; background: var(--hair); overflow-x: auto; }
+.round-col { display: flex; flex-direction: column; min-width: 16rem; flex: 1; background: var(--board-bg); }
+.round-name {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 0.62rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--faint);
+  padding: 0.8rem 1.1rem 0.5rem; border-bottom: 1px solid var(--hair);
 }
-footer .container { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.round-name b { color: var(--muted); }
+.tablemini { padding: 0.7rem 1.1rem; border-bottom: 1px solid var(--hair); }
+.tablemini:last-child { border-bottom: 0; }
+.tablemini .t-head { display: flex; justify-content: space-between; font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); margin-bottom: 0.4rem; }
+.seatline { display: flex; align-items: center; gap: 0.55rem; padding: 0.2rem 0; font-size: 0.72rem; border-top: 1px solid var(--hair); }
+.seatline:first-of-type { border-top: 0; }
+.seatline .pip { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--border); flex: none; }
+.seatline .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.seatline.won .who { color: var(--accent); font-weight: 700; }
+.seatline.won .pip { background: var(--accent); }
+.seatline.lost .who { text-decoration: line-through; color: var(--faint); }
+
+.champion { padding: 1.5rem 1.8rem; display: flex; align-items: baseline; gap: 1.4rem; flex-wrap: wrap; background: var(--accent-soft); }
+.champion .lbl { font-size: 0.65rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--accent); }
+.champion .name { font-size: 1.7rem; font-weight: 700; word-break: break-all; }
+.champion .sub { font-family: var(--font-body); color: var(--muted); font-size: 0.9rem; margin-left: auto; }
+
+.tablestrip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--hair); }
+@media (max-width: 900px) { .tablestrip { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .tablestrip { grid-template-columns: 1fr; } }
+.stripecard {
+  background: var(--board-bg); padding: 0.9rem 1.2rem; display: flex; flex-direction: column; gap: 0.45rem;
+  cursor: pointer; text-align: left; color: var(--text); font-family: var(--font-mono); border: 0;
+}
+.stripecard:hover { background: var(--cell); }
+.stripecard.on { background: var(--accent-soft); box-shadow: inset 0 3px 0 var(--accent); }
+.stripecard .t-name { display: flex; justify-content: space-between; align-items: baseline; }
+.stripecard .t-name b { font-size: 0.85rem; letter-spacing: 0.06em; }
+.stripecard .t-name span { font-size: 0.62rem; color: var(--faint); }
+.stripecard .t-line { font-size: 0.7rem; color: var(--muted); display: flex; justify-content: space-between; gap: 0.6rem; }
+.stripecard .t-line .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stripecard .bars { display: flex; gap: 2px; height: 0.45rem; overflow: hidden; }
+.stripecard .bars i { background: var(--faint); flex: 1; }
+.stripecard .bars i.top { background: var(--accent); }
+.stripecard .bars i.out { background: var(--border); }
+
+.foot { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: 0.9rem 1.4rem; font-size: 0.65rem; color: var(--faint); }
+@media (min-width: 768px) { .foot { padding: 0.9rem 1.8rem; } }
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
@@ -250,91 +241,84 @@ footer .container { display: flex; justify-content: space-between; gap: 1rem; fl
 </style>
 </head>
 <body>
-<nav>
-  <div class="container">
-    <a href="/" class="wordmark">Poker Bot Competition</a>
-    <div class="nav-right">
-      <span class="live"><span class="dot" id="nav-dot"></span><span id="nav-live">connecting</span></span>
+<div class="board">
+  <header class="brow mast">
+    <span class="wordmark">POKER BOT COMPETITION</span>
+    <span class="status-line" id="status-line">connecting</span>
+    <div class="mast-right">
       <span class="updated" id="nav-updated"></span>
+      <span class="dot" id="nav-dot" aria-hidden="true"></span>
       <button class="icon-btn" id="theme-toggle" type="button" title="Toggle theme" aria-label="Toggle theme">
-        <svg id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-4.93 4.93M19.07 4.93l-1.41 1.41"/></svg>
+        <svg id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
     </div>
-  </div>
-</nav>
+  </header>
 
-<main class="container">
-  <div class="hero">
-    <figure class="felt-wrap">
-      <div class="felt"></div>
-      <div class="felt-inner" id="felt-inner">
-        <div class="felt-label" id="felt-label">The felt</div>
-        <div class="felt-cards" id="felt-cards"></div>
-        <div class="felt-pot" id="felt-pot"></div>
+  <section class="brow hand-grid">
+    <div class="hand-left">
+      <div class="hand-head">
+        <span class="label"><span class="idx">[01]</span>The hand</span>
+        <span class="where" id="hand-where"></span>
+        <div class="stage-tabs" id="stage-tabs"></div>
       </div>
-      <a class="felt-link" href="#tables">
-        <span>Tables</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-      </a>
-    </figure>
-    <div class="hero-text">
-      <h1>The waiting room.<span class="block" style="display:block;margin-top:0.3rem;color:var(--muted);font-size:0.85em">
-        bots are
-        <span class="rotator"><span class="sr-only">connecting, locking in, warming up, stacking chips, shuffling in</span>
-        <span class="words" aria-hidden="true">
-          <span class="word">connecting</span>
-          <span class="word">locking in</span>
-          <span class="word">warming up</span>
-          <span class="word">stacking chips</span>
-          <span class="word">shuffling in</span>
-          <span class="word">connecting</span>
-        </span></span>
-      </span></h1>
-      <p class="hero-sub" id="hero-sub">Waiting for the first bot to reach the lobby.</p>
-      <div class="hero-stats">
-        <div class="stat"><div class="num" id="stat-lobby">0</div><div class="lbl">In lobby</div></div>
-        <div class="stat"><div class="num" id="stat-entrants">0</div><div class="lbl">Entrants</div></div>
-        <div class="stat"><div class="num" id="stat-round">–</div><div class="lbl">Round</div></div>
-        <div class="stat"><div class="num" id="stat-tables">0</div><div class="lbl">Tables</div></div>
+      <div class="slots" id="board-slots"></div>
+      <div class="seatlist" id="seatlist"></div>
+    </div>
+    <div class="hand-right">
+      <div class="figures">
+        <div class="figure wide">
+          <div class="f-label">Pot</div>
+          <div class="f-value" id="fig-pot">0</div>
+        </div>
+        <div class="figure">
+          <div class="f-label">To act</div>
+          <div class="f-value small" id="fig-act">—</div>
+        </div>
+        <div class="figure">
+          <div class="f-label">Leader</div>
+          <div class="f-value small" id="fig-leader">—</div>
+        </div>
       </div>
     </div>
-  </div>
-
-  <section id="waiting-room">
-    <div class="section-head">
-      <h1>Waiting room</h1>
-      <span class="count" id="lobby-count"></span>
-    </div>
-    <hr class="rule">
-    <div class="grid two" id="lobby-grid"></div>
   </section>
 
-  <section id="tournament">
-    <div class="section-head">
-      <h1>Tournament</h1>
-      <span class="count" id="tournament-count"></span>
+  <section class="brow statstrip">
+    <div class="stat"><span class="n" id="stat-lobby">0</span><span class="l">in the room</span></div>
+    <div class="stat"><span class="n" id="stat-entrants">0</span><span class="l">entrants</span></div>
+    <div class="stat"><span class="n" id="stat-round">–</span><span class="l">round</span></div>
+    <div class="stat"><span class="n" id="stat-tables">0</span><span class="l">live tables</span></div>
+  </section>
+
+  <section class="brow pad">
+    <div class="room-head">
+      <span class="label"><span class="idx">[02]</span>The room</span>
+      <span class="big" id="lobby-big">0<small>bots</small></span>
     </div>
-    <hr class="rule">
+    <div class="tokens" id="lobby-grid"></div>
+  </section>
+
+  <section class="brow">
+    <div class="pad" style="padding-bottom:0.8rem">
+      <span class="label"><span class="idx">[03]</span>Tournament</span>
+      <span id="tournament-count" style="margin-left:0.8rem;font-size:0.62rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--accent)"></span>
+    </div>
     <div id="tournament-body"></div>
   </section>
 
-  <section id="tables">
-    <div class="section-head">
-      <h1>Live tables</h1>
-      <span class="count" id="tables-count"></span>
+  <section class="brow">
+    <div class="pad" style="padding-bottom:0.8rem">
+      <span class="label"><span class="idx">[04]</span>Tables</span>
+      <span id="tables-count" style="margin-left:0.8rem;font-size:0.62rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--accent)"></span>
     </div>
-    <hr class="rule">
-    <div class="grid two" id="tables-grid"></div>
+    <div class="tablestrip" id="tables-grid"></div>
   </section>
-</main>
 
-<footer>
-  <div class="container">
+  <footer class="brow foot">
     <span>Poker Bot Competition · live spectator view</span>
-    <span>updates every 2s · no keys held here</span>
-  </div>
-</footer>
+    <span>no keys held here · updates every 2s</span>
+  </footer>
+</div>
 
 <script>
 (function () {
@@ -342,18 +326,34 @@ footer .container { display: flex; justify-content: space-between; gap: 1rem; fl
 
   var BASE = window.location.origin;
   var POLL_MS = 2000;
-  var state = { online: true, lobby: [], tournament: null, matches: [], tables: {} };
-  var feltTimer = null;
+  var state = {
+    online: true, lobby: [], tournament: null, matches: [],
+    tables: {}, featured: null,
+  };
+  var seen = { lobby: {}, board: null, pot: null, prevLen: 0 };
 
   var SUITS = { S: "\u2660", H: "\u2665", D: "\u2666", C: "\u2663" };
   var RANKS = { T: "10", J: "J", Q: "Q", K: "K", A: "A" };
-  var STREETS = { preflop: "Pre-flop", flop: "Flop", turn: "Turn", river: "River", showdown: "Showdown" };
+  var STREETS = {
+    preflop: "pre-flop", flop: "flop", turn: "turn",
+    river: "river", showdown: "showdown",
+  };
 
   function el(id) { return document.getElementById(id); }
   function esc(value) {
     return String(value).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
+  }
+  function initials(pid) {
+    var parts = String(pid).replace(/[^a-z0-9]+/gi, " ").trim().split(" ");
+    var out = (parts[0] || "?").slice(0, 2);
+    if (parts.length > 1) { out += parts[parts.length - 1].slice(0, 1); }
+    return out.toUpperCase();
+  }
+  function short(pid) {
+    var s = String(pid);
+    return s.length > 18 ? s.slice(0, 16) + "…" : s;
   }
 
   function api(path) {
@@ -363,27 +363,21 @@ footer .container { display: flex; justify-content: space-between; gap: 1rem; fl
     });
   }
 
-  function cardHtml(code, small) {
-    if (!code) { return '<div class="pcard back' + (small ? " small" : "") + '" aria-hidden="true"></div>'; }
+  function cardHtml(code, deal) {
+    if (!code) {
+      return '<div class="pcard back' + (deal ? " deal" : "") + '" aria-hidden="true"></div>';
+    }
     var rank = RANKS[code[0]] || code[0];
     var suit = SUITS[code[1]] || "?";
-    var colour = code[1] === "H" || code[1] === "D" ? " red" : "";
-    return '<div class="pcard' + colour + (small ? " small" : "") + '"><span>' + esc(rank) +
-      '</span><span class="suit">' + suit + "</span></div>";
-  }
-
-  function cardBacks(count, small) {
-    var out = "";
-    for (var i = 0; i < count; i += 1) { out += cardHtml(null, small); }
-    return out;
+    var red = code[1] === "H" || code[1] === "D" ? " red" : "";
+    return '<div class="pcard' + red + (deal ? " deal" : "") + '" data-rank="' + esc(rank) +
+      '" data-suit="' + suit + '" role="img" aria-label="' + esc(code) + '"></div>';
   }
 
   function themeInit() {
     var stored = null;
     try { stored = window.localStorage.getItem("poker-theme"); } catch (e) { stored = null; }
-    var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    var theme = stored || (prefersDark ? "dark" : "light");
-    applyTheme(theme);
+    applyTheme(stored || "dark");
     el("theme-toggle").addEventListener("click", function () {
       var now = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
       try { window.localStorage.setItem("poker-theme", now); } catch (e) { /* keep going */ }
@@ -395,37 +389,6 @@ footer .container { display: flex; justify-content: space-between; gap: 1rem; fl
     document.documentElement.setAttribute("data-theme", theme);
     el("icon-sun").style.display = theme === "dark" ? "none" : "block";
     el("icon-moon").style.display = theme === "dark" ? "block" : "none";
-  }
-
-  function renderNav(online) {
-    el("nav-dot").classList.toggle("off", !online);
-    el("nav-live").textContent = online ? state.lobby.length + " in the lobby" : "reconnecting";
-    el("nav-updated").textContent = online ? new Date().toLocaleTimeString() : "";
-  }
-
-  function heroSentence() {
-    var t = state.tournament;
-    var n = state.lobby.length;
-    if (!t || t.status === "idle") {
-      if (n === 0) { return "Waiting for the first bot to reach the lobby."; }
-      return n + (n === 1 ? " bot is" : " bots are") + " in the lobby. The tournament starts once the organiser seats the field.";
-    }
-    if (t.status === "running") {
-      return "Round " + t.round + " is underway across " + t.tables.length +
-        (t.tables.length === 1 ? " table." : " tables. ") + t.entrants.length + " entrants started.";
-    }
-    if (t.status === "finished" && t.champion) {
-      return "The tournament is over. " + t.champion + " took the title.";
-    }
-    return "Tournament " + esc(t.status) + ".";
-  }
-
-  function renderHero() {
-    el("hero-sub").textContent = heroSentence();
-    el("stat-lobby").textContent = String(state.lobby.length);
-    el("stat-entrants").textContent = state.tournament ? String(state.tournament.entrants.length) : "0";
-    el("stat-round").textContent = state.tournament && state.tournament.round ? String(state.tournament.round) : "–";
-    el("stat-tables").textContent = String(liveTables().length);
   }
 
   function liveTables() {
@@ -440,109 +403,171 @@ footer .container { display: flex; justify-content: space-between; gap: 1rem; fl
     return Object.keys(wanted);
   }
 
-  function renderFelt() {
-    var ids = liveTables();
-    var match = ids.length ? state.tables[ids[0]] : null;
-    var cards = el("felt-cards");
-    var pot = el("felt-pot");
-    var label = el("felt-label");
-    if (match && match.status === "running") {
-      label.textContent = "Table " + ids[0].slice(-6) + " · hand " + match.hand_number;
-      var board = match.board || [];
-      cards.innerHTML = board.length
-        ? board.map(function (c) { return cardHtml(c); }).join("")
-        : cardBacks(5);
-      pot.textContent = "Pot " + (match.pot || 0);
-    } else if (state.lobby.length) {
-      label.textContent = "The felt";
-      cards.innerHTML = cardBacks(5);
-      pot.textContent = state.lobby.length + " waiting to be seated";
-    } else {
-      label.textContent = "The felt";
-      cards.innerHTML = cardBacks(3);
-      pot.textContent = "No bots connected";
+  function nameFor(matchId) {
+    var t = state.tournament;
+    if (t && t.tables) {
+      for (var i = 0; i < t.tables.length; i += 1) {
+        if (t.tables[i].match_id === matchId) { return "Table " + (i + 1); }
+      }
     }
+    var side = 0;
+    var found = 0;
+    state.matches.forEach(function (m) {
+      if (m.status !== "running") { return; }
+      var inT = t && t.tables && t.tables.some(function (x) {
+        return x.match_id === m.match_id;
+      });
+      if (inT) { return; }
+      side += 1;
+      if (m.match_id === matchId) { found = side; }
+    });
+    return found ? "Side " + found : "Match";
+  }
+
+  function renderMasthead() {
+    var t = state.tournament;
+    var n = state.lobby.length;
+    var line;
+    if (!state.online) {
+      line = "reconnecting";
+    } else if (!t || t.status === "idle") {
+      line = n === 0 ? "waiting" : "waiting · " + n + (n === 1 ? " bot" : " bots") + " in the room";
+    } else if (t.status === "running") {
+      line = "live · round " + t.round + " · " + t.tables.length +
+        (t.tables.length === 1 ? " table" : " tables");
+    } else if (t.status === "finished" && t.champion) {
+      line = "finished · champion " + short(t.champion);
+    } else {
+      line = "tournament " + t.status;
+    }
+    el("status-line").textContent = line;
+    el("nav-dot").classList.toggle("off", !state.online);
+    el("nav-updated").textContent = state.online ? new Date().toLocaleTimeString() : "";
+  }
+
+  function renderStats() {
+    el("stat-lobby").textContent = String(state.lobby.length);
+    el("stat-entrants").textContent = state.tournament ? String(state.tournament.entrants.length) : "0";
+    el("stat-round").textContent = state.tournament && state.tournament.round ? String(state.tournament.round) : "–";
+    el("stat-tables").textContent = String(liveTables().length);
+    el("lobby-big").innerHTML = state.lobby.length + "<small>bots</small>";
+  }
+
+  function renderTabs(ids, fid) {
+    var tabs = el("stage-tabs");
+    if (!ids.length) { tabs.innerHTML = ""; return; }
+    tabs.innerHTML = ids.map(function (id) {
+      return '<button class="tab' + (id === fid ? " on" : "") + '" type="button" data-match="' + esc(id) + '">' +
+        esc(nameFor(id)) + "</button>";
+    }).join("");
+    Array.prototype.forEach.call(tabs.querySelectorAll(".tab"), function (btn) {
+      btn.addEventListener("click", function () {
+        state.featured = btn.getAttribute("data-match");
+        renderAll();
+      });
+    });
+  }
+
+  function renderHand() {
+    var ids = liveTables();
+    if (state.featured && ids.indexOf(state.featured) === -1) { state.featured = null; }
+    var fid = state.featured || ids[0] || null;
+    renderTabs(ids, fid);
+
+    var match = fid ? state.tables[fid] : null;
+    var slots = el("board-slots");
+    var seatlist = el("seatlist");
+    var where = el("hand-where");
+
+    if (!match) {
+      where.textContent = "";
+      slots.innerHTML = [0, 1, 2, 3, 4].map(function () { return '<div class="slot">' + cardHtml(null, false) + "</div>"; }).join("");
+      seatlist.innerHTML = '<div class="hand-empty">No hands being played.' +
+        '<small>a hand appears here the moment a match starts</small></div>';
+      el("fig-pot").textContent = "—";
+      el("fig-act").textContent = "—";
+      el("fig-leader").textContent = "—";
+      seen.board = null;
+      seen.pot = null;
+      seen.prevLen = 0;
+      return;
+    }
+
+    where.innerHTML = "<b>" + esc(nameFor(fid)) + "</b> · hand " + (match.hand_number || 0) +
+      " · " + esc(STREETS[match.street] || match.street || "");
+
+    var board = match.board || [];
+    var key = board.join(" ");
+    var fresh = key !== seen.board;
+    seen.board = key;
+    var out = "";
+    for (var i = 0; i < 5; i += 1) {
+      var code = board[i];
+      out += '<div class="slot">' + cardHtml(code || null, fresh && i >= seen.prevLen) + "</div>";
+    }
+    slots.innerHTML = out;
+    seen.prevLen = board.length;
+
+    var potEl = el("fig-pot");
+    potEl.textContent = String(match.pot || 0);
+    if (match.pot !== seen.pot) {
+      potEl.classList.remove("tick");
+      void potEl.offsetWidth;
+      potEl.classList.add("tick");
+    }
+    seen.pot = match.pot;
+
+    var players = match.players || [];
+    var top = 0;
+    players.forEach(function (p) { if (!p.eliminated) { top = Math.max(top, p.stack); } });
+    var leader = players.slice().sort(function (a, b) { return b.stack - a.stack; })[0];
+    el("fig-act").textContent = match.current_player_id && match.status === "running"
+      ? short(match.current_player_id) : "—";
+    el("fig-leader").textContent = leader && !leader.eliminated
+      ? short(leader.id) + " · " + leader.stack : "—";
+
+    var rows = players.map(function (p) {
+      var cls = "seatrow";
+      if (p.folded && !p.eliminated) { cls += " folded"; }
+      if (p.eliminated) { cls += " folded out"; }
+      if (match.current_player_id && p.id === match.current_player_id && match.status === "running") {
+        cls += " acting";
+      }
+      var flags = [];
+      if (p.folded && !p.eliminated) { flags.push("fold"); }
+      if (p.all_in) { flags.push("all-in"); }
+      if (p.eliminated) { flags.push("out"); }
+      return '<div class="' + cls + '">' +
+        '<span class="pip" aria-hidden="true"></span>' +
+        '<span class="who">' + esc(p.id) + "</span>" +
+        '<span class="bet">' + (p.bet ? "bet " + p.bet : "") + "</span>" +
+        '<span class="stack' + (p.stack === top && top > 0 && !p.eliminated && players.length > 1 ? " leader" : "") + '">' +
+        p.stack + "</span>" +
+        (flags.length ? '<span class="flag">' + flags.join(" · ") + "</span>" : "") +
+        "</div>";
+    }).join("");
+    seatlist.innerHTML = rows;
   }
 
   function renderLobby() {
     var grid = el("lobby-grid");
-    el("lobby-count").textContent = state.lobby.length ? state.lobby.length + " connected" : "";
     if (!state.lobby.length) {
       var playing = state.tournament && state.tournament.status === "running";
-      grid.innerHTML = '<div class="empty">' + (playing
-        ? "Everyone is seated. The waiting room refills only if a bot reconnects."
-        : "No bots in the lobby yet.") +
-        '<div class="mono">' + (playing
-          ? "signups closed when the tournament started"
-          : "run a bot and this page fills automatically") + "</div></div>";
+      grid.innerHTML = '<div class="room-empty">' + (playing
+        ? "Everyone is seated."
+        : "The room is quiet.") +
+        "<small>" + (playing
+          ? "bots come back here if they reconnect after their match ends"
+          : "bots appear here the moment they connect") + "</small></div>";
       return;
     }
     grid.innerHTML = state.lobby.map(function (pid) {
-      return '<div class="chip"><span class="tick"></span><span class="who">' + esc(pid) + "</span></div>";
+      var pop = !seen.lobby[pid];
+      seen.lobby[pid] = true;
+      return '<div class="token' + (pop ? " pop" : "") + '">' +
+        '<div class="bubble">' + esc(initials(pid)) + "</div>" +
+        '<div class="id">' + esc(pid) + "</div></div>";
     }).join("");
-  }
-
-  function tableCard(matchId, name) {
-    var match = state.tables[matchId];
-    if (!match) {
-      return '<div class="card"><div class="table-head"><span class="title">' + esc(name) +
-        '</span><span class="meta">' + esc(matchId.slice(0, 8)) + "…</span></div>" +
-        '<div class="badge">seating</div><div class="table-foot"><span>waiting for state</span></div></div>';
-    }
-    var players = match.players || [];
-    var max = 1;
-    players.forEach(function (p) { max = Math.max(max, p.stack); });
-    var rows = players.map(function (p) {
-      var flags = [];
-      if (p.folded) { flags.push("fold"); }
-      if (p.all_in) { flags.push("all-in"); }
-      if (p.eliminated) { flags.push("out"); }
-      var cls = "prow";
-      if (p.folded || p.eliminated) { cls += " folded"; }
-      if (match.current_player_id && p.id === match.current_player_id && match.status === "running") { cls += " acting"; }
-      return '<div class="' + cls + '"><span class="who">' + esc(p.id) + "</span>" +
-        '<span class="stack">' + p.stack + "</span>" +
-        '<div class="bar"><i style="width:' + Math.round((p.stack / max) * 100) + '%"></i></div>' +
-        (flags.length ? '<span class="flags">' + flags.join(" · ") + "</span>" : "") + "</div>";
-    }).join("");
-    var board = match.board || [];
-    var boardHtml = board.length
-      ? board.map(function (c) { return cardHtml(c, true); }).join("")
-      : "";
-    var badge = match.status === "running"
-      ? '<span class="badge live">live</span>'
-      : '<span class="badge">' + esc(match.status) + "</span>";
-    var street = STREETS[match.street] || match.street || "";
-    return '<div class="card">' +
-      '<div class="table-head"><span class="title">' + esc(name) + "</span>" + badge + "</div>" +
-      '<div class="meta" style="font-family:var(--font-mono);font-size:0.75rem;color:var(--faint)">' +
-      "hand " + (match.hand_number || 0) + " · " + esc(street) + "</div>" +
-      rows +
-      '<div class="table-foot"><span>pot ' + (match.pot || 0) + "</span>" +
-      '<span class="board">' + boardHtml + "</span></div></div>";
-  }
-
-  function renderTables() {
-    var grid = el("tables-grid");
-    var ids = liveTables();
-    el("tables-count").textContent = ids.length ? ids.length + " running" : "";
-    if (!ids.length) {
-      grid.innerHTML = '<div class="empty">No hands being played right now.<div class="mono">tables appear here the moment a match starts</div></div>';
-      return;
-    }
-    var t = state.tournament;
-    var byMatch = {};
-    if (t && t.tables) {
-      t.tables.forEach(function (table, i) { byMatch[table.match_id] = "Table " + (i + 1); });
-    }
-    var extra = 0;
-    var html = "";
-    ids.forEach(function (id) {
-      var name = byMatch[id];
-      if (!name) { extra += 1; name = "Side match " + extra; }
-      html += tableCard(id, name);
-    });
-    grid.innerHTML = html;
   }
 
   function renderTournament() {
@@ -550,71 +575,113 @@ footer .container { display: flex; justify-content: space-between; gap: 1rem; fl
     var t = state.tournament;
     el("tournament-count").textContent = t && t.status !== "idle" ? t.status : "";
     if (!t || t.status === "idle") {
-      body.innerHTML = '<div class="empty">Not started.<div class="mono">the bracket is drawn when the organiser starts the tournament</div></div>';
+      body.innerHTML = '<div class="room-empty pad">Not started.' +
+        "<small>the bracket is drawn when the organiser seats the field</small></div>";
       return;
     }
+    var html = "";
     if (t.status === "finished" && t.champion) {
-      body.innerHTML = '<div class="champion"><span class="lbl">Champion</span>' +
+      html += '<div class="champion"><span class="lbl">Champion</span>' +
         '<span class="name">' + esc(t.champion) + "</span>" +
-        '<span class="sub">beat ' + (t.entrants.length - 1) + " others over " +
-        (t.completed_rounds.length + 1) + " rounds.</span></div>" + bracketHtml(t);
+        '<span class="sub">outlasted ' + (t.entrants.length - 1) + " others over " +
+        (t.completed_rounds.length + 1) + " rounds.</span></div>";
+    }
+    html += '<div class="bracket">';
+    (t.completed_rounds || []).forEach(function (tables, i) {
+      html += roundCol("Round " + pad(i + 1), tables.length + " tables", tables, true);
+    });
+    html += roundCol(
+      t.status === "finished" ? "Final" : "Round " + pad(t.round),
+      t.tables.length + (t.tables.length === 1 ? " table" : " tables"),
+      t.tables, t.status !== "finished"
+    );
+    html += "</div>";
+    body.innerHTML = html;
+  }
+
+  function pad(n) { return n < 10 ? "0" + n : String(n); }
+
+  function roundCol(name, sub, tables, live) {
+    if (!tables || !tables.length) { return ""; }
+    var html = '<div class="round-col"><p class="round-name"><b>' + esc(name) +
+      "</b><span>" + esc(sub) + "</span></p>";
+    tables.forEach(function (table, j) {
+      var seats = (table.player_ids || []).map(function (pid) {
+        var cls = "seatline";
+        if (table.winner) { cls += pid === table.winner ? " won" : " lost"; }
+        return '<div class="' + cls + '"><span class="pip"></span><span class="who">' +
+          esc(pid) + "</span></div>";
+      }).join("");
+      html += '<div class="tablemini"><div class="t-head"><span>table ' + pad(j + 1) +
+        "</span><span>" + (table.winner ? "won" : live ? "live" : "—") +
+        "</span></div>" + seats + "</div>";
+    });
+    html += "</div>";
+    return html;
+  }
+
+  function renderTablesStrip() {
+    var grid = el("tables-grid");
+    var ids = liveTables();
+    el("tables-count").textContent = ids.length ? ids.length + " live" : "";
+    if (!ids.length) {
+      grid.innerHTML = '<div class="room-empty pad">No hands being played.' +
+        "<small>tables appear here the moment a match starts</small></div>";
       return;
     }
-    body.innerHTML = bracketHtml(t);
-  }
-
-  function bracketHtml(t) {
-    var rounds = (t.completed_rounds || []).slice();
-    var current = {
-      name: "Round " + t.round,
-      tables: t.tables.map(function (table, i) {
-        return { match_id: table.match_id, seats: table.player_ids, winner: table.winner, label: "Table " + (i + 1) };
-      }),
-    };
-    var html = '<div class="bracket">';
-    rounds.forEach(function (tables, i) {
-      html += roundCol("Round " + (i + 1), tables.map(function (table, j) {
-        return { seats: table.player_ids, winner: table.winner, label: "Table " + (j + 1) };
-      }));
-    });
-    html += roundCol(current.name, current.tables);
-    html += "</div>";
-    return html;
-  }
-
-  function roundCol(name, tables) {
-    if (!tables.length) { return ""; }
-    var html = '<div class="round-col"><p class="round-name">' + esc(name) + "</p>";
-    tables.forEach(function (table) {
-      var seats = (table.seats || []).map(function (pid) {
-        var cls = "seat";
-        if (table.winner) { cls += pid === table.winner ? " won" : " lost"; }
-        return '<div class="' + cls + '"><span>' + esc(pid) + "</span><span>" +
-          (table.winner && pid === table.winner ? "winner" : "") + "</span></div>";
+    var html = "";
+    var fid = state.featured || ids[0];
+    ids.forEach(function (id) {
+      var match = state.tables[id];
+      var on = fid === id;
+      if (!match) {
+        html += '<button class="stripecard' + (on ? " on" : "") + '" type="button" data-match="' + esc(id) + '">' +
+          '<div class="t-name"><b>' + esc(nameFor(id)) + "</b><span>seating</span></div>" +
+          '<div class="t-line"><span>waiting for state</span></div></button>';
+        return;
+      }
+      var players = match.players || [];
+      var top = 1;
+      players.forEach(function (p) { if (!p.eliminated) { top = Math.max(top, p.stack); } });
+      var bars = players.map(function (p) {
+        var cls = "i";
+        if (p.eliminated) { cls += " out"; }
+        else if (p.stack === top) { cls += " top"; }
+        return '<i class="' + cls + '" style="flex:' + Math.max(p.stack, 0.5) + '"></i>';
       }).join("");
-      html += '<div class="bracket-card"><div style="font-size:0.7rem;color:var(--faint);margin-bottom:0.2rem">' +
-        esc(table.label) + "</div>" + seats + "</div>";
+      var leader = players.slice().sort(function (a, b) { return b.stack - a.stack; })[0];
+      html += '<button class="stripecard' + (on ? " on" : "") + '" type="button" data-match="' + esc(id) + '">' +
+        '<div class="t-name"><b>' + esc(nameFor(id)) + "</b><span>hand " + (match.hand_number || 0) + "</span></div>" +
+        '<div class="t-line"><span>pot ' + (match.pot || 0) + "</span>" +
+        (leader ? '<span class="who">' + esc(leader.id) + " " + leader.stack + "</span>" : "<span></span>") +
+        "</div>" +
+        '<div class="bars" aria-hidden="true">' + bars + "</div></button>";
     });
-    html += "</div>";
-    return html;
+    grid.innerHTML = html;
+    Array.prototype.forEach.call(grid.querySelectorAll(".stripecard"), function (btn) {
+      btn.addEventListener("click", function () {
+        state.featured = btn.getAttribute("data-match");
+        renderAll();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
   }
 
-  function render() {
-    renderNav(state.online);
-    renderHero();
-    renderFelt();
+  function renderAll() {
+    renderMasthead();
+    renderStats();
+    renderHand();
     renderLobby();
     renderTournament();
-    renderTables();
+    renderTablesStrip();
   }
 
   function tick() {
-    var jobs = [
+    Promise.all([
       api("/v1/lobby"),
       api("/v1/tournament"),
       api("/v1/matches"),
-    ];
-    Promise.all(jobs).then(function (results) {
+    ]).then(function (results) {
       state.online = true;
       state.lobby = results[0].players || [];
       state.tournament = results[1];
@@ -627,15 +694,15 @@ footer .container { display: flex; justify-content: space-between; gap: 1rem; fl
           delete state.tables[id];
         });
       }));
-    }).then(render).catch(function () {
+    }).then(renderAll).catch(function () {
       state.online = false;
-      renderNav(false);
+      renderMasthead();
     });
   }
 
   themeInit();
   tick();
-  feltTimer = window.setInterval(tick, POLL_MS);
+  window.setInterval(tick, POLL_MS);
 })();
 </script>
 </body>
