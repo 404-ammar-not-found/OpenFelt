@@ -44,6 +44,7 @@ Three layers with a strict dependency direction: **SDKs → HTTP/WS → server �
   - It advances through the match-ended callback. One tournament per process, held in memory.
 
 **`src/server/`: FastAPI adapter.**
+- `GET /` serves the spectator dashboard (`static/dashboard.html`): waiting room, live tables, bracket. It polls the public endpoints only and holds no keys.
 - `src/server/api/shared_runtime_dependencies.py` builds the process-wide singletons: `api_keys` (key → player_id), `admin_api_keys`, `ConnectionManager`, `GameService`, `Tournament`. It wires their callbacks together and holds the auth helpers.
 - Routers in `src/server/api/routers/` are thin.
 - **State is in memory, except runtime keys.** Keys come from `BOT_API_KEYS` / `ADMIN_API_KEYS` env vars (format `id:key,id:key`). With `POKER_ENV=production` (the Docker image and compose default) there is no fallback and the server refuses to start without an admin key or with any public dev key; otherwise the dev keys in `server_settings.py` apply when unset. `event.sh up` swaps the dev keys in `.env` for private ones. Keys added at runtime (`/v1/register`, `/v1/admin/players`, rotation) and the registration settings are written through to SQLite (`src/server/key_store.py`) when `POKER_DB_PATH` is set, which Docker does; unset means `:memory:`, so tests start clean. Matches and the tournament are never persisted.

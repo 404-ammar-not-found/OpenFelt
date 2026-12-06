@@ -144,6 +144,8 @@ curl localhost:8000/v1/lobby
 
 Result: a list of the bots that are connected and waiting.
 
+Open the server address in a browser to see the live view. Use `http://localhost:8000` on the server laptop, or the tunnel URL on any other device. The page shows the waiting room, the live tables and the tournament bracket. The page reads public data only. It holds no keys, so anyone can open it.
+
 CAUTION: The tournament gives seats only to bots that are connected when it starts. Wait until all the players are in the lobby.
 
 There is no maximum number of players at the tables. The tournament makes as many tables as necessary. The registration limit is different. Refer to [API keys and registration](#6-api-keys-and-registration).
@@ -184,6 +186,8 @@ If a bot has no websocket connection, its turn time limit is 5 seconds, not `tur
 curl -s localhost:8000/v1/tournament | python3 -m json.tool   # Rounds, table winners, champion
 ./scripts/event.sh logs                                         # Server log
 ```
+
+The browser page from [Monitor the lobby](#53-monitor-the-lobby) also shows the live tables, the stack of every bot and the bracket. It updates every 2 seconds.
 
 ### 5.6 After the event
 

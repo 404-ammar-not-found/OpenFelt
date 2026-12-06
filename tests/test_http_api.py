@@ -252,3 +252,14 @@ class TestActions:
             "/v1/matches", json=body, headers=auth("key-http-admin")
         )
         assert response.status_code == 400
+
+    def test_dashboard_page_is_served_at_the_root(self, client):
+        response = client.get("/")
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/html")
+        assert "Poker Bot Competition" in response.text
+
+    def test_dashboard_page_has_no_api_schema_entry(self, client):
+        response = client.get("/openapi.json")
+        paths = response.json()["paths"]
+        assert "/" not in paths
